@@ -67,7 +67,7 @@ The server log records the same (`oauth app registered`), every created own clie
 
 ## What an assistant can see
 
-It acts as you, but only in the spaces you chose, within your role there and what you ticked. Spaces you create or join later do not exist for it. It works with accounts, categories, tags, currencies, transactions, budgets, debts, automation rules and reports. It cannot see members, settings, links, transfers or recurring transactions.
+It acts as you, but only in the spaces you chose, within your role there and what you ticked. Spaces you create or join later do not exist for it. It works with accounts, categories, tags, currencies, transactions, budgets, envelopes, debts, automation rules and reports. It cannot see members, settings, links, transfers or recurring transactions.
 
 Access tokens last an hour and renew in the background. A connection unused for 30 days ends.
 
@@ -81,6 +81,7 @@ Access tokens last an hour and renew in the background. A connection unused for 
 | `get_transactions_day_totals` | what each day netted per currency, over every transaction of the day; give `dates`, or `start_date` and `end_date`; takes the filters of `list_transactions` |
 | `list_reconciliations` | [reconciliation points](api.md) per account and date: `actualBalance`, `expectedBalance`, `difference` (also in the base currency); filter by `account_ids`, `from`, `to` |
 | `list_budgets` | budgets with progress |
+| `list_envelopes` | [envelopes](envelopes.md) in priority order: per target what the accounts cover now, and per source account the assigned and unassigned part of its balance |
 | `list_debts`, `get_debts_summary` | debts and totals |
 | `list_automation_rules`, `get_automation_rule`, `get_automation_rule_logs` | rules and what they did |
 | `get_report` | overview, money flow, expenses by category, cash flow, net worth and other [reports](api.md) |
@@ -105,11 +106,12 @@ On the consent page pick **Editor** or **Admin**, or tick Write and Delete under
 | `create_tag`, `rename_tag` | tags: write | add or rename a tag |
 | `create_currency`, `update_currency`, `set_base_currency` | currencies: write | add a currency, change its rate or the base currency |
 | `create_budget`, `update_budget` | budgets: write | add or change a budget |
+| `create_envelope`, `update_envelope`, `reorder_envelopes` | budgets: write | add or change an [envelope](envelopes.md) (`update_envelope` with `closed` switches it off), or set the priority |
 | `create_automation_rule`, `update_automation_rule`, `toggle_automation_rule`, `test_automation_rule` | automation: write | add, change, switch or try a rule |
 | `delete_automation_rule` | automation: delete | remove a rule |
 | `create_debt`, `update_debt`, `add_debt_payment`, `collect_debt`, `reopen_debt` | debts: write | record a debt or payment, or reopen it |
 | `delete_reconciliation` | accounts: delete | remove a reconciliation point |
-| `delete_account`, `delete_category`, `delete_tag`, `delete_currency`, `delete_budget`, `delete_debt`, `delete_credit_card` | that part: delete | remove it |
+| `delete_account`, `delete_category`, `delete_tag`, `delete_currency`, `delete_budget`, `delete_envelope`, `delete_debt`, `delete_credit_card` | that part: delete | remove it |
 
 - The tools are the [API](api.md) operations made with the connection's token: same checks, errors and role limits. Amounts are exact decimals sent as text, in the account's currency.
 - Delete tools are marked destructive, so clients such as Claude ask before running them.
