@@ -37,7 +37,17 @@ func listFilter(r *http.Request) filter.TxFilter {
 	if v := q.Get("category_id"); v != "" {
 		f.CategoryID, _ = strconv.ParseInt(v, 10, 64)
 	}
+	if id, err := strconv.ParseInt(q.Get("from_account_id"), 10, 64); err == nil {
+		f.FromAccountID = id
+	}
+	if id, err := strconv.ParseInt(q.Get("to_account_id"), 10, 64); err == nil {
+		f.ToAccountID = id
+	}
+	f.IncludeSubcategories, _ = strconv.ParseBool(q.Get("include_subcategories"))
+	f.Uncategorised, _ = strconv.ParseBool(q.Get("uncategorised"))
+	f.IncludeTransferFees, _ = strconv.ParseBool(q.Get("include_transfer_fees"))
 	f.CategoryIDs = int64List(q, "category_ids")
+	f.ReportCategoryIDs = int64List(q, "report_category_ids")
 	f.TagIDs = int64List(q, "tag_ids")
 	f.AccountIDs = int64List(q, "account_ids")
 	for _, code := range strings.Split(q.Get("currency"), ",") {

@@ -102,7 +102,6 @@ type catTotal struct {
 	// ParentID is the parent category, 0 for a top-level one.
 	ParentID int64
 	Total    money.Money
-	Node     string
 }
 
 func (q report) byCategory(typ string, r dateRange) []catTotal {

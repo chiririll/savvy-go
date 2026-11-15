@@ -52,8 +52,10 @@ type FlowItemStyle struct {
 }
 
 type FlowNode struct {
-	Name      string        `json:"name"`
-	ItemStyle FlowItemStyle `json:"itemStyle"`
+	Name      string               `json:"name"`
+	Kind      reports.FlowNodeKind `json:"kind"`
+	EntityID  *int64               `json:"entityId"`
+	ItemStyle FlowItemStyle        `json:"itemStyle"`
 }
 
 type FlowLink struct {
@@ -63,28 +65,33 @@ type FlowLink struct {
 }
 
 type FlowTotals struct {
-	Income   money.Money `json:"income"`
-	Expenses money.Money `json:"expenses"`
-	Savings  money.Money `json:"savings"`
+	Income      money.Money `json:"income"`
+	Expenses    money.Money `json:"expenses"`
+	Savings     money.Money `json:"savings"`
+	Transferred money.Money `json:"transferred"`
 }
 
 type MoneyFlow struct {
-	Nodes    []FlowNode `json:"nodes"`
-	Links    []FlowLink `json:"links"`
-	Totals   FlowTotals `json:"totals"`
-	Currency *string    `json:"currency"`
+	Nodes       []FlowNode `json:"nodes"`
+	Links       []FlowLink `json:"links"`
+	Totals      FlowTotals `json:"totals"`
+	Currency    *string    `json:"currency"`
+	HasActivity bool       `json:"hasActivity"`
 }
 
 func NewMoneyFlow(r reports.MoneyFlowReport) MoneyFlow {
 	return MoneyFlow{
 		Nodes: Map(r.Nodes, func(n reports.FlowNode) FlowNode {
-			return FlowNode{Name: n.Name, ItemStyle: FlowItemStyle{Color: n.Color}}
+			return FlowNode{Name: n.Name, Kind: n.Kind, EntityID: n.EntityID, ItemStyle: FlowItemStyle{Color: n.Color}}
 		}),
 		Links: Map(r.Links, func(l reports.FlowLink) FlowLink {
 			return FlowLink{Source: l.Source, Target: l.Target, Value: l.Value}
 		}),
-		Totals:   FlowTotals(r.Totals),
-		Currency: reportCurrency(r.Currency),
+		Totals: FlowTotals{
+			Income: r.Totals.Income, Expenses: r.Totals.Expenses, Savings: r.Totals.Savings, Transferred: r.Totals.Transferred,
+		},
+		Currency:    reportCurrency(r.Currency),
+		HasActivity: r.HasActivity,
 	}
 }
 

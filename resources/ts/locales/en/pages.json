@@ -203,6 +203,14 @@
         "itemLabel": "transactions",
         "filters": "Filters",
         "clear": "Clear",
+        "flowFilters": {
+            "fromAccount": "From: {{account}}",
+            "toAccount": "To: {{account}}",
+            "includeSubcategories": "Includes subcategories",
+            "reportCategories": "Limited to report categories",
+            "uncategorised": "Uncategorised only",
+            "includeTransferFees": "Includes transfer fees"
+        },
         "dateRange": "Date range",
         "to": "to",
         "dateFrom": "From",
@@ -458,7 +466,19 @@
         },
         "moneyFlow": {
             "title": "Money flow",
-            "subtitle": "Where your money comes from and where it goes"
+            "subtitle": "Income, the accounts it passed through, and what it paid for",
+            "kept": "Kept",
+            "fromBalance": "From balance",
+            "uncategorised": "Uncategorised",
+            "noDrawableFlows": "There was activity, but no net flows to draw",
+            "kinds": {
+                "income": "Income category",
+                "account": "Account",
+                "expense": "Expense category",
+                "kept": "Kept in accounts",
+                "fromBalance": "Drawn from account balances",
+                "transferSpace": "Linked space"
+            }
         },
         "expensePace": {
             "title": "Expense pace",

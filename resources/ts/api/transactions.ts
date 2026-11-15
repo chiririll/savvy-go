@@ -39,6 +39,17 @@ export interface TransactionsResponse {
 
 const crud = createCrudApi<Transaction, TransactionInput>(ENDPOINT)
 
+function flowFilterQuery(filters?: TransactionFilters) {
+    return {
+        from_account_id: filters?.from_account_id,
+        to_account_id: filters?.to_account_id,
+        include_subcategories: filters?.include_subcategories,
+        report_category_ids: filters?.report_category_ids,
+        uncategorised: filters?.uncategorised,
+        include_transfer_fees: filters?.include_transfer_fees,
+    }
+}
+
 export const transactionsApi = {
     ...crud,
 
@@ -51,6 +62,7 @@ export const transactionsApi = {
             account_id: filters?.account_id,
             category_id: filters?.category_id,
             account_ids: filters?.account_ids?.join(','),
+            ...flowFilterQuery(filters),
             currency: filters?.currency?.join(','),
             q: filters?.q,
             category_ids: filters?.category_ids,
@@ -75,6 +87,7 @@ export const transactionsApi = {
             dates: dates.join(','),
             type: filters?.type,
             account_ids: filters?.account_ids?.join(','),
+            ...flowFilterQuery(filters),
             currency: filters?.currency?.join(','),
             q: filters?.q,
             category_ids: filters?.category_ids,

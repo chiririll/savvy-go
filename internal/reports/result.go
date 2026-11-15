@@ -20,10 +20,22 @@ type OverviewReport struct {
 	Currency                      string
 }
 
+type FlowNodeKind string
+
+const (
+	FlowIncome        FlowNodeKind = "income"
+	FlowAccount       FlowNodeKind = "account"
+	FlowExpense       FlowNodeKind = "expense"
+	FlowKept          FlowNodeKind = "kept"
+	FlowFromBalance   FlowNodeKind = "fromBalance"
+	FlowTransferSpace FlowNodeKind = "transfer-space"
+)
+
 // FlowNode is one node of the money-flow diagram.
 type FlowNode struct {
-	Name  string
-	Color string
+	Name, Color string
+	Kind        FlowNodeKind
+	EntityID    *int64
 }
 
 type FlowLink struct {
@@ -32,14 +44,15 @@ type FlowLink struct {
 }
 
 type FlowTotals struct {
-	Income, Expenses, Savings money.Money
+	Income, Expenses, Savings, Transferred money.Money
 }
 
 type MoneyFlowReport struct {
-	Nodes    []FlowNode
-	Links    []FlowLink
-	Totals   FlowTotals
-	Currency string
+	Nodes       []FlowNode
+	Links       []FlowLink
+	Totals      FlowTotals
+	Currency    string
+	HasActivity bool
 }
 
 // PaceMonth is the spending of one month, cumulated per day.

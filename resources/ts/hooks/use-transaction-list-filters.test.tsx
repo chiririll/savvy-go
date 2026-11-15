@@ -54,6 +54,21 @@ describe('reading the URL', () => {
         })
     })
 
+    it('passes directional accounts and spending filters to the API and clears them', () => {
+        const { result } = setup('?type=expense&fromAccountId=3&categoryIds=8&reportCategoryIds=9,10' +
+            '&includeSubcategories=true&includeTransferFees=true&startDate=2026-01-01&endDate=2026-01-31&tagIds=7')
+        expect(result.current.filters).toMatchObject({
+            type: 'expense', status: 'confirmed', from_account_id: 3, category_ids: [8], report_category_ids: [9, 10],
+            include_subcategories: true, include_transfer_fees: true, tag_ids: [7],
+            start_date: '2026-01-01', end_date: '2026-01-31',
+        })
+        act(() => { result.current.clearFilters() })
+        expect(result.current.activeFiltersCount).toBe(0)
+        expect(result.current.filters.from_account_id).toBeUndefined()
+        expect(result.current.filters.include_transfer_fees).toBeUndefined()
+        expect(result.current.filters.report_category_ids).toBeUndefined()
+    })
+
     it('counts each active filter group once', () => {
         expect(setup('?categoryIds=1,2,3').result.current.activeFiltersCount).toBe(1)
         expect(

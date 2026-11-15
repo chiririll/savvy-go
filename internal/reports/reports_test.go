@@ -103,45 +103,6 @@ func TestReportsFollowTheBaseCurrencyScale(t *testing.T) {
 	}
 }
 
-func TestMoneyFlowSplitsIncomeAcrossExpenses(t *testing.T) {
-	e := newMoneyEnv(t)
-	cats := ledger.Categories{DB: e.db}
-	salary, _ := cats.Create(e.ctx, ledger.Category{Name: "Salary", Type: "income"})
-	food, _ := cats.Create(e.ctx, ledger.Category{Name: "Food", Type: "expense"})
-	date := "2024-01-15"
-	for _, in := range []ledger.TxInput{
-		at(flowTx("income", e.usdAcc.ID, &salary.ID, dec("100")), date),
-		at(flowTx("expense", e.usdAcc.ID, &food.ID, dec("25")), date),
-	} {
-		if _, err := e.txs.Create(e.ctx, in); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got := (Service{DB: e.db}).MoneyFlow(e.ctx, janRange)
-	totals := map[string]money.Money{
-		"income":   got.Totals.Income,
-		"expenses": got.Totals.Expenses,
-		"savings":  got.Totals.Savings,
-	}
-	base := e.usd.Unit()
-	for key, want := range map[string]string{"income": "100", "expenses": "25", "savings": "75"} {
-		if m := totals[key]; !m.Equal(money.FromDecimal(dec(want), base)) {
-			t.Errorf("%s = %s, want %s", key, m, want)
-		}
-	}
-	links := got.Links
-	if len(links) != 2 {
-		t.Fatalf("links = %v, want salary->food and salary->savings", links)
-	}
-	var sum money.Money = money.Zero(base)
-	for _, l := range links {
-		sum = sum.Add(l.Value)
-	}
-	if !sum.Equal(money.FromDecimal(dec("100"), base)) {
-		t.Fatalf("links add up to %s, want the whole income", sum)
-	}
-}
-
 func TestExpensePaceBudgetConvertedToBase(t *testing.T) {
 	e := newMoneyEnv(t)
 	if _, err := (ledger.Budgets{DB: e.db}).Create(e.ctx, ledger.BudgetInput{

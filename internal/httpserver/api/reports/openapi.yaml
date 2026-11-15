@@ -25,7 +25,53 @@ paths:
         - {name: end_date, in: query, schema: {type: string, format: date}}
         - {name: compare_with, in: query, schema: {type: string, default: none}}
       responses:
-        "200": {$ref: "#/components/responses/Data"}
+        "200":
+          description: Money flow graph with amounts in the space's base currency.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, links, totals, currency, hasActivity]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, entityId, itemStyle]
+                      properties:
+                        name: {type: string, description: Unique node name used by link endpoints.}
+                        kind:
+                          type: string
+                          enum: [income, account, expense, kept, fromBalance, transfer-space]
+                        entityId: {type: integer, format: int64, nullable: true, description: Account or category ID; null for nodes without a backing entity.}
+                        itemStyle:
+                          type: object
+                          required: [color]
+                          properties:
+                            color: {type: string}
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, target, value]
+                      properties:
+                        source: {type: string, description: Source node name.}
+                        target: {type: string, description: Target node name.}
+                        value: {type: number}
+                  totals:
+                    type: object
+                    required: [income, expenses, savings, transferred]
+                    properties:
+                      income: {type: number}
+                      expenses: {type: number}
+                      savings: {type: number, description: Income minus expenses; can be negative.}
+                      transferred:
+                        type: number
+                        description: Sum of displayed transfer links after netting opposite transfers and breaking cycles. The smallest link in each cycle is removed from the graph and reflected in the accounts' balancing flows instead.
+                  currency: {type: string, nullable: true, description: Base currency code; null when none is set.}
+                  hasActivity:
+                    type: boolean
+                    description: Whether the selected period and filters matched any eligible income, expense or transfer activity before graph simplification. Can be true even when all transfers net to zero and no links are displayed.
         "401": {$ref: "#/components/responses/Unauthenticated"}
   /spaces/{space}/reports/expense-pace:
     parameters: [{$ref: "#/components/parameters/Space"}]

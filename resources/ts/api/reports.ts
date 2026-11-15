@@ -18,6 +18,8 @@ export interface OverviewMetrics {
 export interface SankeyNode {
     name: string
     itemStyle: { color: string }
+    kind: 'income' | 'account' | 'expense' | 'kept' | 'fromBalance' | 'transfer-space'
+    entityId: number | null
 }
 
 export interface SankeyLink {
@@ -29,10 +31,12 @@ export interface SankeyLink {
 export interface MoneyFlowData {
     nodes: SankeyNode[]
     links: SankeyLink[]
+    hasActivity: boolean
     totals: {
         income: number
         expenses: number
         savings: number
+        transferred: number
     }
     currency: string | null
 }

@@ -32,18 +32,6 @@ func TestReportShapes(t *testing.T) {
 		t.Errorf("currency = %v, want null", got["currency"])
 	}
 
-	// A flow node keeps the colour under itemStyle, where the chart reads it.
-	flow := decode(t, dto.NewMoneyFlow(reports.MoneyFlowReport{
-		Nodes: []reports.FlowNode{{Name: "Salary", Color: "#22c55e"}}, Currency: "USD",
-	}))
-	node := flow["nodes"].([]any)[0].(map[string]any)
-	if node["itemStyle"].(map[string]any)["color"] != "#22c55e" || flow["currency"] != "USD" {
-		t.Errorf("flow = %v", flow)
-	}
-	if links, ok := flow["links"].([]any); !ok || len(links) != 0 {
-		t.Errorf("links = %v, want []", flow["links"])
-	}
-
 	// The comparison fields of a cash-flow point are left out, not null.
 	cash := decode(t, dto.NewCashFlow(reports.CashFlowReport{Items: []reports.CashFlowPoint{
 		{Date: "2024-01-01", Income: usd, Expenses: usd, Balance: usd},
@@ -75,6 +63,43 @@ func TestReportShapes(t *testing.T) {
 	}
 	if tx["category_count"] != 3.0 || tx["account_count"] != 2.0 {
 		t.Errorf("counts = %v, %v", tx["category_count"], tx["account_count"])
+	}
+}
+
+func TestMoneyFlowShape(t *testing.T) {
+	id := int64(42)
+	transferred := money.New(1250, money.Unit{ID: 1, Decimals: 2})
+	flow := decode(t, dto.NewMoneyFlow(reports.MoneyFlowReport{
+		Nodes: []reports.FlowNode{
+			{Name: "Cash", Kind: reports.FlowAccount, EntityID: &id, Color: "#22c55e"},
+			{Name: "__kept__", Kind: reports.FlowKept},
+		},
+		Totals: reports.FlowTotals{Transferred: transferred}, Currency: "USD",
+	}))
+	nodes := flow["nodes"].([]any)
+	account := nodes[0].(map[string]any)
+	if account["name"] != "Cash" || account["kind"] != "account" || account["entityId"] != 42.0 || account["itemStyle"].(map[string]any)["color"] != "#22c55e" {
+		t.Errorf("account node = %v", account)
+	}
+	kept := nodes[1].(map[string]any)
+	if id, present := kept["entityId"]; !present || id != nil || kept["name"] != "__kept__" || kept["kind"] != "kept" {
+		t.Errorf("kept node = %v, want explicit null entityId", kept)
+	}
+	if flow["totals"].(map[string]any)["transferred"] != 12.5 || flow["currency"] != "USD" {
+		t.Errorf("flow = %v", flow)
+	}
+	if links, ok := flow["links"].([]any); !ok || len(links) != 0 {
+		t.Errorf("links = %v, want []", flow["links"])
+	}
+}
+
+func TestMoneyFlowHasActivity(t *testing.T) {
+	for _, hasActivity := range []bool{false, true} {
+		// The graph can be empty even when transfers took place, if they net to zero.
+		flow := decode(t, dto.NewMoneyFlow(reports.MoneyFlowReport{HasActivity: hasActivity}))
+		if got := flow["hasActivity"]; got != hasActivity {
+			t.Errorf("hasActivity = %v, want %t", got, hasActivity)
+		}
 	}
 }
 

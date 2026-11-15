@@ -7,7 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMoneyFlow } from '@/hooks'
 import { formatCurrency } from '@/lib/utils'
 import type { ReportFilters } from '../../types'
-import { localizeSavingsNodeName } from '../../utils'
+import type { SankeyLink } from '@/api/reports'
+import { flowAccountDeltas, flowNodeLabel, flowTooltipFormatter, flowTransactionsHref } from './money-flow'
 import { useChartTheme } from '@/lib/ui/chart-theme'
 import { isNarrowChart, useElementWidth } from '@/hooks/use-element-width'
 
@@ -23,38 +24,22 @@ export function SankeyDiagram({ filters }: SankeyDiagramProps) {
     const isNarrow = isNarrowChart(chartWidth)
     const { data, isLoading, error } = useMoneyFlow(filters)
 
+    const byName = useMemo(() => new Map(data?.nodes.map((node) => [node.name, node])), [data])
     const sankeyOption = useMemo(() => {
         if (!data || data.nodes.length === 0 || data.links.length === 0) return null
 
-        const nodes = data.nodes.map((node) => ({
-            ...node,
-            name: localizeSavingsNodeName(node.name, t),
-        }))
-        const links = data.links.map((link) => ({
-            ...link,
-            source: localizeSavingsNodeName(link.source, t),
-            target: localizeSavingsNodeName(link.target, t),
-        }))
+        const deltas = flowAccountDeltas(byName, data.links)
+        const fmt = (value: number) => formatCurrency(value, data.currency)
+        // Keep the graph IDs for links, and bind the displayed text to each node.
+        const nodes = data.nodes.map((node) => ({ ...node, label: { formatter: () => flowNodeLabel(node, t) } }))
 
         return {
             tooltip: {
                 ...theme.tooltip,
                 trigger: 'item',
                 triggerOn: 'mousemove',
-                formatter: (params: {
-                    data: { source?: string; target?: string; value: number }
-                    name?: string
-                    value?: number
-                }) => {
-                    if (params.data.source && params.data.target) {
-                        // Link tooltip
-                        const amount = formatCurrency(params.data.value, data.currency)
-                        return `${params.data.source} → ${params.data.target}<br/><strong>${amount}</strong>`
-                    }
-                    // Node tooltip - params.value contains the calculated sum from ECharts
-                    const nodeValue = params.value ?? params.data.value ?? 0
-                    return `${params.name}: <strong>${formatCurrency(nodeValue, data.currency)}</strong>`
-                },
+                renderMode: 'html',
+                formatter: flowTooltipFormatter(byName, deltas, fmt, t),
             },
             series: [
                 {
@@ -79,21 +64,19 @@ export function SankeyDiagram({ filters }: SankeyDiagramProps) {
                         textBorderWidth: 0,
                     },
                     data: nodes,
-                    links,
+                    links: data.links,
                 },
             ],
         }
-    }, [data, t, i18n.language, theme, isNarrow])
+    }, [byName, data, t, i18n.language, theme, isNarrow])
 
     const handleSankeyClick = useCallback(
-        (params: { data: { source?: string; target?: string } }) => {
-            if (params.data.source && params.data.target) {
-                const searchParams = new URLSearchParams()
-                searchParams.set('search', params.data.target)
-                navigate(`/transactions?${searchParams.toString()}`)
-            }
+        ({ data: link }: { data: Partial<SankeyLink> }) => {
+            if (link.source === undefined || link.target === undefined) return
+            const href = flowTransactionsHref({ source: link.source, target: link.target }, byName, filters)
+            if (href) navigate(href)
         },
-        [navigate],
+        [byName, filters, navigate],
     )
 
     if (error) {
@@ -115,7 +98,9 @@ export function SankeyDiagram({ filters }: SankeyDiagramProps) {
                     <Skeleton className="h-[400px]" />
                 ) : !sankeyOption ? (
                     <div className="h-[400px] flex items-center justify-center text-muted-foreground">
-                        {t('reports.noData')}
+                        {data?.hasActivity
+                            ? t('reports.moneyFlow.noDrawableFlows')
+                            : t('reports.noData')}
                     </div>
                 ) : (
                     <div ref={chartRef} style={{ height: 400 }}>

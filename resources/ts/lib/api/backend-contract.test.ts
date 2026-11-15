@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { MoneyFlowData, SankeyNode } from '@/api/reports'
 
 import {
     ACCOUNT_TYPES,
@@ -182,6 +183,25 @@ describe('values the backend checks in Go', () => {
     it('transfer reviews are the ones the transfers package names', () => {
         const fromGo = [...read('internal/transfers/transfers.go').matchAll(/review\w+\s*=\s*"([a-z_]+)"/g)].map((m) => m[1])
         expect(sorted(TRANSFER_REVIEWS)).toEqual(sorted(fromGo))
+    })
+})
+
+describe('money flow report', () => {
+    it('uses the same node kinds in Go, OpenAPI and TypeScript', () => {
+        const kinds = ['income', 'account', 'expense', 'kept', 'fromBalance', 'transfer-space'] as const
+        const fromGo = [...read('internal/reports/result.go').matchAll(/\bFlow\w+\s+FlowNodeKind\s*=\s*"([^"]+)"/g)].map(
+            (m) => m[1],
+        )
+        const spec = read('internal/httpserver/api/reports/openapi.yaml')
+        const fromSpec = /kind:\s*\n\s*type: string\s*\n\s*enum: \[([^\]]+)\]/.exec(spec)?.[1].split(/,\s*/)
+        expect(sorted(fromSpec ?? [])).toEqual(sorted(kinds))
+        expect(sorted(fromGo)).toEqual(sorted(kinds))
+
+        // CI's TypeScript check enforces the frontend side of the contract.
+        expectTypeOf<SankeyNode['kind']>().toEqualTypeOf<(typeof kinds)[number]>()
+        expectTypeOf<SankeyNode>().toExtend<{ entityId: number | null }>()
+        expectTypeOf<SankeyNode['entityId']>().toEqualTypeOf<number | null>()
+        expectTypeOf<MoneyFlowData['totals']['transferred']>().toEqualTypeOf<number>()
     })
 })
 
