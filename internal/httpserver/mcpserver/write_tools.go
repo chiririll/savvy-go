@@ -127,6 +127,7 @@ func (h Handler) addMCPWriteTools(srv *mcp.Server) map[string]mcpNeed {
 	k.categoryTools()
 	k.currencyTools()
 	k.budgetTools()
+	k.envelopeTools()
 	k.debtTools()
 	k.creditCardTools()
 	k.ruleTools()
@@ -226,6 +227,20 @@ func (k writeSet) budgetTools() {
 		"Change a budget. Send only the fields that change.", "budgets/{id}"))
 	register[idArgs](k, k.del("delete_budget", "Delete budget",
 		"Permanently delete a budget. Ask the user first.", "budgets/{id}"))
+}
+
+func (k writeSet) envelopeTools() {
+	register[createEnvelopeArgs](k, k.post("create_envelope", "Create envelope",
+		"Mark money in the accounts for a purpose: exact amounts per currency, filled only from the listed accounts "+
+			"in the same currency, in the order given. Nothing is moved and no rate is used. The new envelope has "+
+			"the lowest priority.", "envelopes"))
+	register[updateEnvelopeArgs](k, k.patch("update_envelope", "Update envelope",
+		"Change an envelope. Send only the fields that change; targets and sources replace the stored ones. "+
+			"closed=true switches it off.", "envelopes/{id}"))
+	register[reorderEnvelopesArgs](k, k.post("reorder_envelopes", "Reorder envelopes",
+		"Set the priority: an envelope higher in the list is filled first.", "envelopes/reorder"))
+	register[idArgs](k, k.del("delete_envelope", "Delete envelope",
+		"Permanently delete an envelope. Ask the user first.", "envelopes/{id}"))
 }
 
 func (k writeSet) creditCardTools() {
