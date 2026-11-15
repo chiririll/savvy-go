@@ -13,6 +13,7 @@ const TRANSACTION_INVALIDATE = [
     QUERY_KEY,
     ['accounts'],
     ['budgets'],
+    ['envelopes'],
     ['categories'],
     ['reports'],
 ] as const

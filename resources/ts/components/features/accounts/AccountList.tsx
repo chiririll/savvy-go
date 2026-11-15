@@ -36,6 +36,8 @@ interface AccountListProps {
     onDelete?: (id: number) => void
     onReorder?: (accounts: Account[]) => void
     isReadOnly?: boolean
+    /** Unassigned money by account id, for the accounts that are envelope sources. */
+    unassigned?: ReadonlyMap<number, number>
 }
 
 function SortableAccountRow({
@@ -43,11 +45,13 @@ function SortableAccountRow({
     onEdit,
     onDelete,
     isReadOnly,
+    unassigned,
 }: {
     account: Account
     onEdit?: (account: Account) => void
     onDelete?: (id: number) => void
     isReadOnly?: boolean
+    unassigned?: number
 }) {
     const { t } = useTranslation()
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -65,6 +69,7 @@ function SortableAccountRow({
                 onEdit={onEdit}
                 onDelete={onDelete}
                 isReadOnly={isReadOnly}
+                unassigned={unassigned}
                 dragHandle={
                     <div
                         className="shrink-0"
@@ -103,6 +108,7 @@ export function AccountList({
     onDelete,
     onReorder,
     isReadOnly,
+    unassigned,
 }: AccountListProps) {
     const canReorder = !!onReorder && !isReadOnly
     const sensors = useSensors(
@@ -152,6 +158,7 @@ export function AccountList({
                         onEdit={onEdit}
                         onDelete={onDelete}
                         isReadOnly={isReadOnly}
+                        unassigned={unassigned?.get(account.id)}
                     />
                 ) : (
                     <AccountRow
@@ -160,6 +167,7 @@ export function AccountList({
                         onEdit={onEdit}
                         onDelete={onDelete}
                         isReadOnly={isReadOnly}
+                        unassigned={unassigned?.get(account.id)}
                     />
                 ),
             )}

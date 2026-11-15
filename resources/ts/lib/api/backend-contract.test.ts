@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
     ACCOUNT_TYPES,
+    ENVELOPE_SOURCE_TYPES,
     SERVICE_ACCOUNT_TYPES,
     API_PERMISSION_LEVELS,
     ACTION_TYPES,
@@ -191,6 +192,13 @@ describe('account types', () => {
     })
 })
 
+describe('envelopes', () => {
+    it('source types are the account types the ledger lets an envelope take from', () => {
+        const line = /var envelopeSourceTypes = map\[string\]bool\{([^}]*)\}/.exec(read('internal/ledger/envelope.go'))![1]
+        expect(sorted(ENVELOPE_SOURCE_TYPES)).toEqual(sorted(quoted(line)))
+    })
+})
+
 describe('transaction restrictions', () => {
     it('knows every reason the backend gives', () => {
         const fromGo = [...read('internal/ledger/restrict.go').matchAll(/Reason = "([a-z_]+)"/g)].map((m) => m[1])
@@ -244,6 +252,7 @@ const SPACE_DATA_PACKAGES = [
     'reports',
     'recurring',
     'budgets',
+    'envelopes',
     'automation',
     'upload',
 ]

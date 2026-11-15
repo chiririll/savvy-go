@@ -49,7 +49,7 @@ export function useAccount(id: string | number) {
 export function useCreateAccount(redirectTo?: string) {
     return useResourceMutation({
         mutationFn: (data: AccountFormData) => accountsApi.create(data),
-        invalidateKeys: [QUERY_KEY, ['currencies']],
+        invalidateKeys: [QUERY_KEY, ['currencies'], ['envelopes']],
         successMessage: i18n.t('toasts.account.created'),
         redirectTo,
     })
@@ -59,7 +59,7 @@ export function useUpdateAccount(redirectTo?: string) {
     return useResourceMutation({
         mutationFn: ({ id, data }: { id: string | number; data: Partial<AccountFormData> }) =>
             accountsApi.update(id, data),
-        invalidateKeys: [QUERY_KEY, ['currencies']],
+        invalidateKeys: [QUERY_KEY, ['currencies'], ['envelopes']],
         successMessage: i18n.t('toasts.account.updated'),
         redirectTo,
     })
@@ -104,7 +104,7 @@ export function useReorderAccounts() {
 export function useDeleteAccount() {
     return useResourceMutation({
         mutationFn: (id: string | number) => accountsApi.delete(id),
-        invalidateKeys: [QUERY_KEY],
+        invalidateKeys: [QUERY_KEY, ['envelopes']],
         successMessage: i18n.t('toasts.account.deleted'),
     })
 }

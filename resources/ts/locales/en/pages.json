@@ -302,7 +302,11 @@
             "one_time": "One-time"
         },
         "deleteTitle": "Delete budget?",
-        "deleteDescription": "This action cannot be undone."
+        "deleteDescription": "This action cannot be undone.",
+        "tabs": {
+            "budgets": "Budgets",
+            "envelopes": "Envelopes"
+        }
     },
     "debts": {
         "title": "Debts",
@@ -585,5 +589,29 @@
             "this_year": "This year",
             "custom": "Custom"
         }
+    },
+    "envelopes": {
+        "title": "Envelopes",
+        "description": "Mark money in your accounts for a goal. A higher envelope is filled first; nothing is moved.",
+        "create": "New envelope",
+        "createTitle": "Create envelope",
+        "editTitle": "Edit envelope",
+        "emptyTitle": "No envelopes yet",
+        "emptyDescription": "Create an envelope to set money aside for a goal",
+        "complete": "Complete",
+        "closed": "Closed",
+        "completeOf": "{{done}} of {{total}} complete",
+        "targets": "Targets",
+        "close": "Close",
+        "reopen": "Reopen",
+        "closedHint": "A closed envelope takes nothing.",
+        "noSource": "No source account: nothing can fill this target.",
+        "inactive": "inactive",
+        "cap": "at most {{amount}}",
+        "short": "Short by {{amount}}",
+        "tookFrom": "{{name}} took {{amount}} from {{account}}",
+        "deleteTitle": "Delete envelope?",
+        "deleteDescription": "The money stays in the accounts. This action cannot be undone.",
+        "unassigned": "Unassigned {{amount}}"
     }
 }

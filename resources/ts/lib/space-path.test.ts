@@ -9,6 +9,8 @@ describe('spacePath', () => {
         expect(spacePath('/transactions?page=2', 3)).toBe('/spaces/3/transactions?page=2')
         expect(spacePath('/transactions-summary', 3)).toBe('/spaces/3/transactions-summary')
         expect(spacePath('/reconciliations', 3)).toBe('/spaces/3/reconciliations')
+        expect(spacePath('/envelopes', 3)).toBe('/spaces/3/envelopes')
+        expect(spacePath('/envelopes/reorder', 3)).toBe('/spaces/3/envelopes/reorder')
         expect(spacePath('/reconciliations-days?start_date=x', 3)).toBe('/spaces/3/reconciliations-days?start_date=x')
     })
 
