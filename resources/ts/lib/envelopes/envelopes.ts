@@ -1,4 +1,4 @@
-import { numberToAmount, subtractAmounts } from '@/lib/format/decimal-amount'
+import { fromUnits, numberToAmount, subtractAmounts, toUnits } from '@/lib/format/decimal-amount'
 import type { Envelope, EnvelopeList, EnvelopeTarget } from '@/types'
 
 /** How full a target is, 0 to 100. Only for a bar: amounts are never computed from it. */
@@ -55,4 +55,35 @@ export function unassignedByAccount(list?: EnvelopeList): Map<number, number> {
 export function targetHasSource(list: EnvelopeList, envelope: Envelope, target: EnvelopeTarget): boolean {
     const accounts = new Map(list.accounts.map((account) => [account.id, account]))
     return envelope.sources.some((source) => accounts.get(source.accountId)?.currencyId === target.currencyId)
+}
+
+/** Money no envelope took, summed per currency exactly, in the order the currencies first appear. */
+export function freeByCurrency(list: EnvelopeList, decimalsOf: (currencyId: number) => number): { currencyId: number; amount: number }[] {
+    const sums = new Map<number, bigint>()
+    for (const account of list.accounts) {
+        if (account.unassigned <= 0) continue
+        const decimals = decimalsOf(account.currencyId)
+        const units = toUnits(numberToAmount(account.unassigned, decimals), decimals) ?? 0n
+        sums.set(account.currencyId, (sums.get(account.currencyId) ?? 0n) + units)
+    }
+    return [...sums].map(([currencyId, units]) => ({ currencyId, amount: Number(fromUnits(units, decimalsOf(currencyId))) }))
+}
+
+export interface ProgressSegment {
+    currencyId: number
+    kind: 'filled' | 'left'
+    /** Percent of the whole bar. Only for drawing: amounts are never computed from it. */
+    share: number
+}
+
+/**
+ * The parts of an envelope's bar: what every target has, then what every target still lacks. Each currency gets
+ * an equal share of the bar, since amounts in different currencies cannot be compared. Empty parts are left out.
+ */
+export function progressSegments(targets: Pick<EnvelopeTarget, 'currencyId' | 'amount' | 'filled'>[]): ProgressSegment[] {
+    if (targets.length === 0) return []
+    const each = 100 / targets.length
+    const filled = targets.map((target) => ({ currencyId: target.currencyId, kind: 'filled' as const, share: (each * targetPercent(target)) / 100 }))
+    const left = targets.map((target) => ({ currencyId: target.currencyId, kind: 'left' as const, share: each - (each * targetPercent(target)) / 100 }))
+    return [...filled, ...left].filter((segment) => segment.share > 0)
 }

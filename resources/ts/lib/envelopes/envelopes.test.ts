@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Envelope, EnvelopeList, EnvelopeTarget } from '@/types'
-import { takenByHigher, targetHasSource, targetPercent, targetShortfall, unassignedByAccount } from './envelopes'
+import { freeByCurrency, progressSegments, takenByHigher, targetHasSource, targetPercent, targetShortfall, unassignedByAccount } from './envelopes'
 
 const target = (over: Partial<EnvelopeTarget> = {}): EnvelopeTarget => ({
     currencyId: 1, amount: 100, filled: 0, complete: false, takes: [], ...over,
@@ -56,5 +56,44 @@ describe('account helpers', () => {
     it('finds a target without a source', () => {
         expect(targetHasSource(list, list.envelopes[0], target())).toBe(true)
         expect(targetHasSource(list, list.envelopes[0], target({ currencyId: 2 }))).toBe(false)
+    })
+})
+
+describe('freeByCurrency', () => {
+    const decimals = (id: number) => (id === 2 ? 0 : 2)
+    const free = (id: number, currencyId: number, unassigned: number) => ({ ...account(id, currencyId), unassigned })
+
+    it('adds up the unassigned money per currency, exactly, in the order the currencies appear', () => {
+        const list: EnvelopeList = { envelopes: [], accounts: [free(1, 1, 0.1), free(2, 2, 20000), free(3, 1, 0.2)] }
+        expect(freeByCurrency(list, decimals)).toEqual([{ currencyId: 1, amount: 0.3 }, { currencyId: 2, amount: 20000 }])
+    })
+
+    it('leaves out currencies with nothing free', () => {
+        const list: EnvelopeList = { envelopes: [], accounts: [free(1, 1, 0), free(2, 2, -5)] }
+        expect(freeByCurrency(list, decimals)).toEqual([])
+    })
+})
+
+describe('progressSegments', () => {
+    it('puts every filled part first, then every part still left, in the order of the targets', () => {
+        const targets = [
+            target({ currencyId: 1, amount: 200, filled: 50 }),
+            target({ currencyId: 2, amount: 100, filled: 100 }),
+            target({ currencyId: 3, amount: 10, filled: 5 }),
+        ]
+        expect(progressSegments(targets).map((segment) => [segment.kind, segment.currencyId])).toEqual([
+            ['filled', 1], ['filled', 2], ['filled', 3], ['left', 1], ['left', 3],
+        ])
+    })
+
+    it('gives every currency an equal share of the bar, split by how full it is', () => {
+        const targets = [target({ currencyId: 1, amount: 200, filled: 50 }), target({ currencyId: 2, amount: 100, filled: 0 })]
+        expect(progressSegments(targets).map((segment) => segment.share)).toEqual([12.5, 37.5, 50])
+        const total = progressSegments(targets).reduce((sum, segment) => sum + segment.share, 0)
+        expect(total).toBe(100)
+    })
+
+    it('is empty without targets', () => {
+        expect(progressSegments([])).toEqual([])
     })
 })

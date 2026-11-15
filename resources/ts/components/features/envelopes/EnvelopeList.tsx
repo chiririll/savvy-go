@@ -21,6 +21,9 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { CSS } from '@dnd-kit/utilities'
 import { FeedEmpty, FeedRowSkeleton } from '@/components/shared'
 import { cn } from '@/lib/utils'
+import { freeByCurrency } from '@/lib/envelopes/envelopes'
+import { envelopeColor } from '@/lib/envelopes/flow'
+import { formatCurrency } from '@/lib/utils'
 import type { Currency, Envelope, EnvelopeList as EnvelopeListData } from '@/types'
 import { EnvelopeRow } from './EnvelopeRow'
 
@@ -42,6 +45,7 @@ interface EnvelopeListProps {
 type RowProps = Omit<EnvelopeListProps, 'list' | 'isLoading' | 'emptyTitle' | 'emptyDescription' | 'emptyAction' | 'onReorder'> & {
     envelope: Envelope
     list: EnvelopeListData
+    color?: string
 }
 
 function SortableEnvelopeRow(props: RowProps) {
@@ -78,6 +82,22 @@ function SortableEnvelopeRow(props: RowProps) {
                 }
             />
         </div>
+    )
+}
+
+/** Money in the source accounts no envelope took, per currency. Nothing is shown when all of it is used. */
+function FreeNote({ list, currencies }: { list: EnvelopeListData; currencies: Currency[] }) {
+    const { t } = useTranslation('pages')
+    const currencyOf = (id: number) => currencies.find((currency) => currency.id === id)
+    const free = freeByCurrency(list, (id) => currencyOf(id)?.decimals ?? 2)
+    if (free.length === 0) {
+        return null
+    }
+    const amounts = free.map((item) => formatCurrency(item.amount, currencyOf(item.currencyId))).join(' · ')
+    return (
+        <p className="pb-3 text-sm text-muted-foreground">
+            {t('envelopes.freeNote')} <span className="font-mono text-success">{amounts}</span>
+        </p>
     )
 }
 
@@ -125,8 +145,9 @@ export function EnvelopeList({
 
     const rows = (
         <div className="divide-y divide-border/60">
-            {envelopes.map((envelope) => {
-                const props = { envelope, list, currencies, onEdit, onDelete, onToggleClosed, isReadOnly }
+            <FreeNote list={list} currencies={currencies} />
+            {envelopes.map((envelope, index) => {
+                const props = { envelope, list, currencies, color: envelopeColor(index), onEdit, onDelete, onToggleClosed, isReadOnly }
                 return canReorder ? (
                     <SortableEnvelopeRow key={envelope.id} {...props} />
                 ) : (

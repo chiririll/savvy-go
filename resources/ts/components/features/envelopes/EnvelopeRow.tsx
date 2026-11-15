@@ -2,16 +2,17 @@ import { useState, type ReactNode } from 'react'
 import { Lock, LockOpen, Mail } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { FeedProgress, FeedRow, FeedStatusBadge, RowActions } from '@/components/shared'
-import { formatCurrency } from '@/lib/utils'
-import { targetPercent } from '@/lib/envelopes/envelopes'
+import { FeedRow, FeedStatusBadge, RowActions } from '@/components/shared'
 import type { Currency, Envelope, EnvelopeList } from '@/types'
 import { EnvelopeDetails } from './EnvelopeDetails'
+import { EnvelopeProgress } from './EnvelopeProgress'
 
 interface EnvelopeRowProps {
     envelope: Envelope
     list: EnvelopeList
     currencies: Currency[]
+    /** The envelope's color in the flow chart. */
+    color?: string
     onEdit?: (envelope: Envelope) => void
     onDelete?: (id: number) => void
     onToggleClosed?: (envelope: Envelope) => void
@@ -23,6 +24,7 @@ export function EnvelopeRow({
     envelope,
     list,
     currencies,
+    color,
     onEdit,
     onDelete,
     onToggleClosed,
@@ -35,7 +37,6 @@ export function EnvelopeRow({
     const canDelete = !!onDelete && !isReadOnly
     const canClose = !!onToggleClosed && !isReadOnly
     const complete = envelope.targets.filter((target) => target.complete).length
-    const currencyOf = (id: number) => currencies.find((currency) => currency.id === id)
 
     return (
         <div className="min-w-0">
@@ -43,6 +44,7 @@ export function EnvelopeRow({
                 leading={dragHandle}
                 icon={<Mail className="size-4" />}
                 iconClassName="bg-info/15 text-info"
+                iconColor={envelope.closed ? null : color}
                 title={envelope.name}
                 badge={
                     envelope.closed ? (
@@ -73,28 +75,7 @@ export function EnvelopeRow({
                         )}
                     </RowActions>
                 )}
-                below={
-                    <ul className="mb-2 space-y-1.5 pl-12 pr-1.5 sm:pl-14" aria-label={t('envelopes.targets')}>
-                        {envelope.targets.map((target) => {
-                            const currency = currencyOf(target.currencyId)
-                            return (
-                                <li key={target.currencyId}>
-                                    <div className="mb-0.5 flex justify-between gap-2 font-mono text-xs">
-                                        <span className="text-muted-foreground">{currency?.code}</span>
-                                        <span>
-                                            {formatCurrency(target.filled, currency)}
-                                            <span className="text-muted-foreground">
-                                                {' / '}
-                                                {formatCurrency(target.amount, currency)}
-                                            </span>
-                                        </span>
-                                    </div>
-                                    <FeedProgress value={targetPercent(target)} muted={envelope.closed} />
-                                </li>
-                            )
-                        })}
-                    </ul>
-                }
+                below={<EnvelopeProgress envelope={envelope} currencies={currencies} color={color} />}
             />
             {open && <EnvelopeDetails envelope={envelope} list={list} currencies={currencies} />}
         </div>
