@@ -33,7 +33,7 @@ export const pages = {
     categories: { path: '/categories', scope: 'space' },
     currencies: { path: '/currencies', scope: 'space' },
     budgets: { path: '/budgets', scope: 'space' },
-    budgetsEnvelopes: { path: '/budgets/envelopes', scope: 'space' },
+    envelopes: { path: '/envelopes', scope: 'space' },
     tags: { path: '/tags', scope: 'space' },
     debts: { path: '/debts', scope: 'space' },
     recurring: { path: '/recurring', scope: 'space' },

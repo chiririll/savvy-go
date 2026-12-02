@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { FeedList, Page, PageHeader } from '@/components/shared'
-import { BudgetFormDialog, BudgetRow, BudgetsTabs, budgetGroup, compareBudgets } from '@/components/features/budgets'
+import { BudgetFormDialog, BudgetRow, budgetGroup, compareBudgets } from '@/components/features/budgets'
 import { useBudgets, useCreateBudget, useDeleteBudget, useUpdateBudget, useResourceFormDialog } from '@/hooks'
 import { useReadOnly } from '@/components/providers/ReadOnlyProvider'
 import type { Budget } from '@/types'
@@ -31,8 +31,7 @@ export default function BudgetsPage() {
             />
 
             <div className="mx-auto w-full max-w-[800px]">
-                <BudgetsTabs active="budgets">
-                    <FeedList
+                <FeedList
                     items={items}
                     isLoading={isLoading}
                     emptyTitle={t('table.emptyTitle', { ns: 'common' })}
@@ -52,7 +51,6 @@ export default function BudgetsPage() {
                         />
                     )}
                 </FeedList>
-                </BudgetsTabs>
             </div>
 
             <BudgetFormDialog

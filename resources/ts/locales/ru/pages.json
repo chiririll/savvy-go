@@ -302,11 +302,7 @@
             "one_time": "Разовый"
         },
         "deleteTitle": "Удалить бюджет?",
-        "deleteDescription": "Это действие нельзя отменить.",
-        "tabs": {
-            "budgets": "Бюджеты",
-            "envelopes": "Конверты"
-        }
+        "deleteDescription": "Это действие нельзя отменить."
     },
     "debts": {
         "title": "Долги",

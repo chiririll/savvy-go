@@ -302,11 +302,7 @@
             "one_time": "One-time"
         },
         "deleteTitle": "Delete budget?",
-        "deleteDescription": "This action cannot be undone.",
-        "tabs": {
-            "budgets": "Budgets",
-            "envelopes": "Envelopes"
-        }
+        "deleteDescription": "This action cannot be undone."
     },
     "debts": {
         "title": "Debts",
