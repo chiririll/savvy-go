@@ -156,11 +156,12 @@ func (r Repo) DeleteCurrency(ctx context.Context, id int64) error {
 	return r.q().DeleteCurrency(ctx, id)
 }
 
-// CurrencyInUse reports whether an account or budget uses the currency.
+// CurrencyInUse reports whether an account, budget or envelope target uses the currency.
 func (r Repo) CurrencyInUse(ctx context.Context, id int64) bool {
 	accounts, _ := r.q().CountAccountsForCurrency(ctx, id)
 	budgets, _ := r.q().CountBudgetsForCurrency(ctx, id)
-	return accounts > 0 || budgets > 0
+	targets, _ := r.q().CountEnvelopeTargetsForCurrency(ctx, id)
+	return accounts > 0 || budgets > 0 || targets > 0
 }
 
 // OtherRate is the stored rate of a non-base currency.

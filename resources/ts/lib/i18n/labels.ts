@@ -354,7 +354,7 @@ export const transactionTypeLabel = (t: TFunction, type: TransactionType): strin
 } satisfies Record<TransactionType, string>)[type]
 
 export type NavKey =
-    | 'dashboard' | 'transactions' | 'recurring' | 'budgets' | 'debts' | 'reports'
+    | 'dashboard' | 'transactions' | 'recurring' | 'budgets' | 'envelopes' | 'debts' | 'reports'
     | 'accounts' | 'categories' | 'tags' | 'currencies' | 'automation' | 'settings' | 'passkeys' | 'api' | 'import'
     | 'backups' | 'recentActions' | 'system' | 'checks' | 'monitoring' | 'sso' | 'security' | 'systemBackups' | 'users' | 'spaces'
 
@@ -364,6 +364,7 @@ export const navLabel = (t: TFunction, key: NavKey): string => ({
     transactions: t('nav:transactions'),
     recurring: t('nav:recurring'),
     budgets: t('nav:budgets'),
+    envelopes: t('nav:envelopes'),
     debts: t('nav:debts'),
     reports: t('nav:reports'),
     accounts: t('nav:accounts'),

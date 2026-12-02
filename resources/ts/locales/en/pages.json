@@ -585,5 +585,56 @@
             "this_year": "This year",
             "custom": "Custom"
         }
+    },
+    "envelopes": {
+        "title": "Envelopes",
+        "description": "Mark money in your accounts for a goal. A higher envelope is filled first; nothing is moved.",
+        "create": "New envelope",
+        "createTitle": "Create envelope",
+        "editTitle": "Edit envelope",
+        "emptyTitle": "No envelopes yet",
+        "emptyDescription": "Create an envelope to set money aside for a goal",
+        "complete": "Complete",
+        "closed": "Closed",
+        "completeOf": "{{done}} of {{total}} complete",
+        "targets": "Targets",
+        "close": "Close",
+        "reopen": "Reopen",
+        "closedHint": "A closed envelope takes nothing.",
+        "noSource": "No source account: nothing can fill this target.",
+        "inactive": "inactive",
+        "cap": "at most {{amount}}",
+        "short": "Short by {{amount}}",
+        "tookFrom": "{{name}} took {{amount}} from {{account}}",
+        "deleteTitle": "Delete envelope?",
+        "deleteDescription": "The money stays in the accounts. This action cannot be undone.",
+        "unassigned": "Unassigned {{amount}}",
+        "flow": {
+            "title": "Where the money is",
+            "currency": "Currency",
+            "assigned": "In envelopes",
+            "free": "Free",
+            "missing": "Not covered",
+            "chartLabel": "Money of the source accounts in {{currency}}, going to the envelopes in priority order",
+            "showAll": "All envelopes",
+            "zoomHint": "Click an envelope to see only its money; click it again to go back."
+        },
+        "views": {
+            "label": "View",
+            "list": "List",
+            "flow": "Flow",
+            "treemap": "Treemap",
+            "noOpen": "No open envelopes to draw."
+        },
+        "treemap": {
+            "title": "Envelopes by target",
+            "hint": "Tile size is the target. Solid is covered, striped is still missing.",
+            "accounts": "Where it sits",
+            "accountsHint": "One column per source account, all on one scale: how much each envelope took from it. Colors match the tiles.",
+            "chartLabel": "Targets of the open envelopes in {{currency}}, sized by amount",
+            "accountsLabel": "Source accounts in {{currency}}, split by the envelopes that took from them"
+        },
+        "freeNote": "Free in source accounts:",
+        "left": "{{amount}} to go"
     }
 }

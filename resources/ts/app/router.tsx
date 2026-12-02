@@ -26,6 +26,7 @@ const ReconciliationsPage = lazy(() => import('@/pages/reconciliations'))
 const CategoriesPage = lazy(() => import('@/pages/categories'))
 const CurrenciesPage = lazy(() => import('@/pages/currencies'))
 const BudgetsPage = lazy(() => import('@/pages/budgets'))
+const EnvelopesPage = lazy(() => import('@/pages/envelopes'))
 const TagsPage = lazy(() => import('@/pages/tags'))
 const DebtsPage = lazy(() => import('@/pages/debts'))
 const RecurringPage = lazy(() => import('@/pages/recurring'))
@@ -144,6 +145,8 @@ export const router = createBrowserRouter([
                     { path: childPath(pages.categories), element: withSuspense(CategoriesPage) },
                     { path: childPath(pages.currencies), element: withSuspense(CurrenciesPage) },
                     { path: childPath(pages.budgets), element: withSuspense(BudgetsPage) },
+                    { path: childPath(pages.envelopes), element: withSuspense(EnvelopesPage) },
+                    { path: 'budgets/envelopes', element: <Navigate to={pages.envelopes.path} replace /> },
                     { path: childPath(pages.tags), element: withSuspense(TagsPage) },
                     { path: childPath(pages.debts), element: withSuspense(DebtsPage) },
                     { path: childPath(pages.recurring), element: withSuspense(RecurringPage) },

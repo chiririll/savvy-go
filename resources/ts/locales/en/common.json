@@ -134,7 +134,10 @@
         "actionTypeRequired": "Action type is required",
         "oneAction": "At least one action is required",
         "tagFormat": "Only letters, numbers, _ and - allowed",
-        "endBeforeStart": "The end date must not be before the start date"
+        "endBeforeStart": "The end date must not be before the start date",
+        "envelopeTarget": "Add at least one target",
+        "envelopeSource": "Add at least one source account",
+        "envelopeTargetCurrency": "Each currency can have only one target"
     },
     "table": {
         "emptyTitle": "No data",
@@ -373,6 +376,14 @@
             "updateFailed": "Failed to update API token",
             "createFailed": "Failed to create API token",
             "revokeFailed": "Failed to revoke API token"
+        },
+        "envelope": {
+            "created": "Envelope created",
+            "updated": "Envelope updated",
+            "deleted": "Envelope deleted",
+            "createFailed": "Failed to create envelope",
+            "updateFailed": "Failed to update envelope",
+            "deleteFailed": "Failed to delete envelope"
         }
     },
     "spaces": {

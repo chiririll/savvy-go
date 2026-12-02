@@ -416,5 +416,21 @@
         "code": "Code",
         "close": "Close the editor",
         "taskItem": "Task"
+    },
+    "envelopes": {
+        "namePlaceholder": "e.g., Vacation",
+        "targets": "Targets",
+        "targetsHelp": "An exact amount per currency. Each is filled only from accounts in that currency.",
+        "targetAmount": "Target amount",
+        "addTarget": "Add currency",
+        "removeTarget": "Remove target",
+        "sources": "Sources",
+        "sourcesHelp": "Accounts to take from, in the order they are tried. A cap limits how much one account gives.",
+        "cap": "Cap",
+        "capPlaceholder": "No cap",
+        "addSource": "Add account",
+        "removeSource": "Remove source",
+        "moveUp": "Move up",
+        "moveDown": "Move down"
     }
 }

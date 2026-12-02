@@ -62,6 +62,7 @@ tags:
   - name: Debts
   - name: Recurring
   - name: Budgets
+  - name: Envelopes
   - name: Automation rules
   - name: Reports
   - name: Other
@@ -301,6 +302,32 @@ components:
             start: {type: string, format: date}
             end: {type: string, format: date, nullable: true}
         is_active: {type: boolean}
+    EnvelopeInput:
+      type: object
+      description: >-
+        Money in the accounts marked for a purpose. Targets are exact amounts, one per currency; each is filled
+        only from the sources in its currency, in the order given, by envelope priority. On update, targets and
+        sources replace the stored ones when sent.
+      properties:
+        name: {type: string}
+        targets:
+          type: array
+          items:
+            type: object
+            required: [currency_id, amount]
+            properties:
+              currency_id: {type: integer}
+              amount: {type: number, description: "Positive, with no more decimals than the currency."}
+        sources:
+          type: array
+          description: Bank, cash or crypto accounts, in the order they are tried.
+          items:
+            type: object
+            required: [account_id]
+            properties:
+              account_id: {type: integer}
+              cap: {type: number, nullable: true, description: "At most this much from the account."}
+        closed: {type: boolean, description: "A closed envelope takes nothing."}
     BudgetInput:
       type: object
       properties:

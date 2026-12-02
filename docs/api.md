@@ -43,7 +43,7 @@ A token acts as its owner but only as far as you let it. Give each token the lea
 | Transactions | transactions, summaries, imports and uploads |
 | Categories, Tags | categories and tags |
 | Currencies | the space's currencies and rates |
-| Budgets, Debts, Recurring, Automation | budgets, debts, recurring transactions, automation rules and their logs |
+| Budgets, Debts, Recurring, Automation | budgets and [envelopes](envelopes.md), debts, recurring transactions, automation rules and their logs |
 | Reports | all reports. They aggregate your transactions, so a reports grant shows their totals even without a transactions grant |
 | Space | the space itself, its members, settings and links |
 | Transfers | transfers with linked spaces |

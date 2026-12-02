@@ -23,6 +23,8 @@ interface AccountRowProps {
     onDelete?: (id: number) => void
     isReadOnly?: boolean
     dragHandle?: ReactNode
+    /** Money of the account no envelope has taken; set when the account is a source of an envelope. */
+    unassigned?: number
 }
 
 export function AccountRow({
@@ -31,6 +33,7 @@ export function AccountRow({
     onDelete,
     isReadOnly,
     dragHandle,
+    unassigned,
 }: AccountRowProps) {
     const { t } = useTranslation(['common', 'pages'])
     const TypeIcon = ACCOUNT_TYPE_CONFIG[account.type].icon
@@ -62,11 +65,13 @@ export function AccountRow({
             amountClassName={cardAmounts ? cardAmounts.amountClassName : account.currentBalance >= 0 ? 'text-success' : 'text-destructive'}
             extraAmount={cardAmounts
                 ? cardAmounts.extraAmount
-                : showInitial
-                    ? t('pages:accounts.initial', {
-                        amount: formatCurrency(account.initialBalance, account.currency),
-                    })
-                    : undefined}
+                : unassigned !== undefined
+                    ? t('pages:envelopes.unassigned', { amount: formatCurrency(unassigned, account.currency) })
+                    : showInitial
+                        ? t('pages:accounts.initial', {
+                            amount: formatCurrency(account.initialBalance, account.currency),
+                        })
+                        : undefined}
             progress={card && card.limit > 0
                 ? {
                     value: cardProgress(card),
