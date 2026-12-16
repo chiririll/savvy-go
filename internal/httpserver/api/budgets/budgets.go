@@ -99,7 +99,7 @@ func decodeBudget(w http.ResponseWriter, r *http.Request, base *ledger.Budget) (
 	if base != nil {
 		body.Name, body.Amount, body.CurrencyID = base.Name, base.Amount.Decimal(), httpx.Clone(base.CurrencyID)
 		body.Period, body.StartDate, body.EndDate = base.Period, httpx.Clone(base.StartDate), httpx.Clone(base.EndDate)
-		body.IsGlobal, body.NotifyAtPercent = httpx.Clone(&base.IsGlobal), httpx.Clone(base.NotifyAtPercent)
+		body.IsGlobal, body.NotifyAtPercent = httpx.Clone(&base.Scope.IsGlobal), httpx.Clone(base.NotifyAtPercent)
 		body.IsActive = httpx.Clone(&base.IsActive)
 	}
 	sent, ok := httpx.DecodeSent(w, r, &body, "name")
@@ -112,7 +112,9 @@ func decodeBudget(w http.ResponseWriter, r *http.Request, base *ledger.Budget) (
 		Name: body.Name, Amount: body.Amount, CurrencyID: body.CurrencyID, Period: body.Period,
 		StartDate: body.StartDate, EndDate: body.EndDate, IsGlobal: body.IsGlobal,
 		NotifyAtPercent: body.NotifyAtPercent, IsActive: body.IsActive,
-		CategoryIDs: body.CategoryIDs, TagIDs: body.TagIDs,
-		HasCategoryIDs: hasCats, HasTagIDs: hasTags,
+		Links: ledger.BudgetLinksInput{
+			CategoryIDs: body.CategoryIDs, TagIDs: body.TagIDs,
+			HasCategoryIDs: hasCats, HasTagIDs: hasTags,
+		},
 	}, true
 }

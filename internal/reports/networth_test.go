@@ -60,16 +60,16 @@ func TestPaceBudgetFollowsTheReportScope(t *testing.T) {
 	e.budget(
 		t,
 		ledger.BudgetInput{
-			Name:           "food",
-			Amount:         dec("30"),
-			CurrencyID:     &e.usd.ID,
-			CategoryIDs:    []int64{e.food.ID},
-			HasCategoryIDs: true,
+			Name: "food", Amount: dec("30"), CurrencyID: &e.usd.ID,
+			Links: ledger.BudgetLinksInput{CategoryIDs: []int64{e.food.ID}, HasCategoryIDs: true},
 		},
 	)
 	e.budget(
 		t,
-		ledger.BudgetInput{Name: "trip", Amount: dec("7"), CurrencyID: &e.usd.ID, TagIDs: []int64{tag.ID}, HasTagIDs: true},
+		ledger.BudgetInput{
+			Name: "trip", Amount: dec("7"), CurrencyID: &e.usd.ID,
+			Links: ledger.BudgetLinksInput{TagIDs: []int64{tag.ID}, HasTagIDs: true},
+		},
 	)
 	svc := Service{DB: e.db}
 

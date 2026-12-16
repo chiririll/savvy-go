@@ -23,12 +23,14 @@ Two layers, in Go (`internal/archtest`) and in the frontend (`resources/ts/lib/c
 
 Type width counts direct fields or members, not nested or inherited ones. A count above the soft limit appears in the audit; a count above the hard limit fails the code-shape test.
 
-| Type | Soft limit | Hard limit |
+| Rule | Soft limit | Hard limit |
 | --- | ---: | ---: |
-| Go struct (`structFields`) | 12 | 24 |
+| Go struct (`structFields`) | 12 | 18 |
 | Go interface (`interfaceMembers`) | 8 | 18 |
 | TypeScript interface or object type alias (`typeMembers`) | 12 | 24 |
-| TypeScript class (`classMembers`) | 15 | 24 |
+| TypeScript class (`classMembers`) | 15 | 15 |
+| Go function parameters (`params`) | 5 | 8 |
+| TypeScript function parameters (`params`) | 5 | 6 |
 
 Split types along responsibility boundaries. If a type must stay wide (for example, to match a fixed API payload), use a justified exception.
 

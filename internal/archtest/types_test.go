@@ -9,6 +9,27 @@ import (
 	"testing"
 )
 
+func TestParamHardLimit(t *testing.T) {
+	const src = `package sample
+func AtLimit(a, b, c, d, e, f, g, h int) {}
+func OverLimit(a, b, c, d, e, f, g, h, i int) {}
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "sample.go", src, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hard []string
+	for _, f := range analyzeFile(fset, file, "sample.go", []byte(src)) {
+		if f.rule == ruleParams && f.hard() {
+			hard = append(hard, f.name)
+		}
+	}
+	if !slices.Equal(hard, []string{"OverLimit"}) {
+		t.Errorf("hard parameter findings = %v, want [OverLimit]", hard)
+	}
+}
+
 func TestWideTypes(t *testing.T) {
 	const src = `package sample
 
@@ -49,7 +70,7 @@ func TestTypeWidthHardLimits(t *testing.T) {
 		rule, kind, member string
 		limit              int
 	}{
-		{ruleStructFields, "struct", "Field%d int", 24},
+		{ruleStructFields, "struct", "Field%d int", 18},
 		{ruleInterfaceMembers, "interface", "Method%d()", 18},
 	} {
 		t.Run(tc.rule, func(t *testing.T) {

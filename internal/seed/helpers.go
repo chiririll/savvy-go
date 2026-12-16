@@ -11,6 +11,11 @@ import (
 	"savvy-go/internal/ledger"
 )
 
+type txDestination struct {
+	accountID int64
+	amount    *float64 // nil uses the exchange rate for a transfer
+}
+
 func (s *seeder) addTx(
 	typ string,
 	accountID int64,
@@ -18,8 +23,7 @@ func (s *seeder) addTx(
 	amount float64,
 	desc string,
 	date time.Time,
-	toID *int64,
-	toAmt *float64,
+	dest *txDestination,
 	tagIDs []int64,
 ) error {
 	if !s.inRange(date) {
@@ -30,7 +34,7 @@ func (s *seeder) addTx(
 		return nil
 	}
 	status := "confirmed"
-	in, err := s.input(typ, accountID, catID, amount, toID, toAmt)
+	in, err := s.input(typ, accountID, catID, amount, dest)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", typ, desc, err)
 	}
@@ -53,7 +57,7 @@ func (s *seeder) addTx(
 // input builds the payments (and the line, for an income or expense) of a
 // transaction of the old flat kind: an amount on an account and, for a
 // transfer or a debt, the account it went to.
-func (s *seeder) input(typ string, accountID int64, catID *int64, amount float64, toID *int64, toAmt *float64) (ledger.TxInput, error) {
+func (s *seeder) input(typ string, accountID int64, catID *int64, amount float64, dest *txDestination) (ledger.TxInput, error) {
 	value := decimal.NewFromFloat(amount)
 	switch typ {
 	case "income", "expense":
@@ -67,20 +71,20 @@ func (s *seeder) input(typ string, accountID int64, catID *int64, amount float64
 			Lines:    []ledger.LineInput{{CategoryID: catID, Amount: value}},
 		}, nil
 	case "transfer":
-		if toID == nil {
+		if dest == nil {
 			return ledger.TxInput{}, fmt.Errorf("a transfer needs a destination")
 		}
-		if toAmt == nil {
-			return s.txs.ConvertedTransfer(s.ctx, accountID, *toID, value)
+		if dest.amount == nil {
+			return s.txs.ConvertedTransfer(s.ctx, accountID, dest.accountID, value)
 		}
-		out, in := value.Neg(), decimal.NewFromFloat(*toAmt)
+		out, in := value.Neg(), decimal.NewFromFloat(*dest.amount)
 		return ledger.TxInput{Type: typ, Payments: []ledger.PaymentInput{
-			{AccountID: accountID, Amount: &out}, {AccountID: *toID, Amount: &in},
+			{AccountID: accountID, Amount: &out}, {AccountID: dest.accountID, Amount: &in},
 		}}, nil
 	}
 	// A debt transaction: lending and paying add to the debt account and take
 	// from the ordinary one; borrowing and collecting do the reverse.
-	if toID == nil {
+	if dest == nil {
 		return ledger.TxInput{}, fmt.Errorf("a debt transaction needs the debt")
 	}
 	onDebt, onAccount := value, value.Neg()
@@ -88,7 +92,7 @@ func (s *seeder) input(typ string, accountID int64, catID *int64, amount float64
 		onDebt, onAccount = value.Neg(), value
 	}
 	return ledger.TxInput{Type: typ, Payments: []ledger.PaymentInput{
-		{AccountID: accountID, Amount: &onAccount}, {AccountID: *toID, Amount: &onDebt},
+		{AccountID: accountID, Amount: &onAccount}, {AccountID: dest.accountID, Amount: &onDebt},
 	}}, nil
 }
 

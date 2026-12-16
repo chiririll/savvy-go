@@ -303,7 +303,7 @@ func TestSAMLIdentityMapping(t *testing.T) {
 		t.Errorf("a response without attributes %+v", bare)
 	}
 	mapped := samlIdentity(
-		IdentityProvider{ClaimMappings: map[string]any{"subject": "uid", "email": "mail"}},
+		IdentityProvider{LoginPolicy: LoginPolicy{ClaimMappings: map[string]any{"subject": "uid", "email": "mail"}}},
 		"nid",
 		map[string][]string{"uid": {"u-7"}, "mail": {"m@x.y"}},
 	)

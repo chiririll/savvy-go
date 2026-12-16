@@ -23,24 +23,32 @@ const (
 )
 
 // entry is a row of the log as the API shows it. Snapshots are left out of a
-// list and shown for one entry.
+// list and shown for one entry. Embedded fields keep the JSON object flat.
 type entry struct {
-	ID           int64           `json:"id"`
-	At           time.Time       `json:"at"`
-	Source       string          `json:"source"`
-	UserID       *int64          `json:"userId"`
-	TokenID      *int64          `json:"tokenId"`
-	TokenLabel   string          `json:"tokenLabel,omitempty"`
-	EntityType   string          `json:"entityType"`
-	EntityID     *int64          `json:"entityId"`
-	Op           string          `json:"op"`
-	BatchID      string          `json:"batchId,omitempty"`
-	RolledBackBy *int64          `json:"rolledBackBy"`
-	Details      string          `json:"details,omitempty"`
-	Rollbackable bool            `json:"rollbackable"`
-	Blocked      string          `json:"rollbackBlockedReason,omitempty"`
-	Before       json.RawMessage `json:"before,omitempty"`
-	After        json.RawMessage `json:"after,omitempty"`
+	ID int64     `json:"id"`
+	At time.Time `json:"at"`
+	entryActor
+	EntityType   string `json:"entityType"`
+	EntityID     *int64 `json:"entityId"`
+	Op           string `json:"op"`
+	BatchID      string `json:"batchId,omitempty"`
+	RolledBackBy *int64 `json:"rolledBackBy"`
+	Details      string `json:"details,omitempty"`
+	Rollbackable bool   `json:"rollbackable"`
+	Blocked      string `json:"rollbackBlockedReason,omitempty"`
+	entrySnapshots
+}
+
+type entryActor struct {
+	Source     string `json:"source"`
+	UserID     *int64 `json:"userId"`
+	TokenID    *int64 `json:"tokenId"`
+	TokenLabel string `json:"tokenLabel,omitempty"`
+}
+
+type entrySnapshots struct {
+	Before json.RawMessage `json:"before,omitempty"`
+	After  json.RawMessage `json:"after,omitempty"`
 }
 
 func isAdmin(r *http.Request) bool { return httpx.Scope(r).Role == spaces.RoleAdmin }
@@ -58,7 +66,8 @@ func who(r *http.Request) (tokenID int64, ok bool) {
 // caller; nil when the caller may not roll back at all (canUndo false).
 func view(e audit.Entry, undo error, canUndo, withSnapshots bool) (entry, error) {
 	out := entry{
-		ID: e.ID, At: e.At, Source: e.Source, UserID: e.UserID, TokenID: e.TokenID, TokenLabel: e.TokenLabel,
+		ID: e.ID, At: e.At,
+		entryActor: entryActor{Source: e.Source, UserID: e.UserID, TokenID: e.TokenID, TokenLabel: e.TokenLabel},
 		EntityType: e.EntityType, EntityID: e.EntityID, Op: e.Op, BatchID: e.BatchID, RolledBackBy: e.RolledBackBy,
 		Details: e.Details,
 	}
@@ -76,7 +85,7 @@ func view(e audit.Entry, undo error, canUndo, withSnapshots bool) (entry, error)
 		}
 	}
 	if withSnapshots {
-		out.Before, out.After = e.Before, e.After
+		out.entrySnapshots = entrySnapshots{Before: e.Before, After: e.After}
 	}
 	return out, nil
 }

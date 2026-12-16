@@ -25,7 +25,7 @@ export const RULES: Rule[] = [
     // Control flow only (if, loops, switch, try). A nested function is measured on its own.
     { name: 'nesting', soft: 4, hard: 5, what: 'nested blocks in a function' },
     { name: 'complexity', soft: 15, hard: 20, what: 'branches in a function (cyclomatic complexity)' },
-    { name: 'params', soft: 5, hard: 7, what: 'parameters of a function' },
+    { name: 'params', soft: 5, hard: 6, what: 'parameters of a function' },
     { name: 'fileLines', soft: 500, hard: 600, what: 'lines in a file' },
     { name: 'lineWidth', soft: 120, hard: 160, what: 'characters in a line' },
     // Many imports mean a file that knows too much about the rest of the code.
@@ -37,7 +37,7 @@ export const RULES: Rule[] = [
     // a hard limit would punish legitimate names like validateOrFail.
     { name: 'nameJoins', soft: 0, hard: Infinity, what: 'And/Or in a name' },
     { name: 'typeMembers', soft: 12, hard: 24, what: 'direct members in an interface or object type alias' },
-    { name: 'classMembers', soft: 15, hard: 24, what: 'direct members in a class' },
+    { name: 'classMembers', soft: 15, hard: 15, what: 'direct members in a class' },
     { name: 'ignoreWithoutReason', soft: 0, hard: 0, what: 'archtest:ignore without a reason' },
 ]
 

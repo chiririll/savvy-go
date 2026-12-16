@@ -15,15 +15,20 @@ import (
 // Repo reads and writes import records of one space database.
 type Repo struct{ DB store.DB }
 
-// Import is one record; Mapping, Options, Errors and Meta are JSON text.
-type Import struct {
-	ID, Status                                string
-	UserID                                    *int64
-	UploadID                                  *string
+// Progress counts rows discovered during parsing and handled during execution.
+type Progress struct {
 	TotalRows                                 *int
 	ProcessedRows, CreatedCount, SkippedCount int
 	ErrorCount                                int
-	Mapping, Options, Errors, Meta, Message   *string
+}
+
+// Import is one record; Mapping, Options, Errors and Meta are JSON text.
+type Import struct {
+	ID, Status string
+	UserID     *int64
+	UploadID   *string
+	Progress
+	Mapping, Options, Errors, Meta, Message *string
 }
 
 func (r Repo) Insert(ctx context.Context, id string, userID int64, uploadID, status string, now time.Time) error {
@@ -43,8 +48,11 @@ func (r Repo) ByID(ctx context.Context, id string) (*Import, error) {
 		return nil, err
 	}
 	im := Import{
-		ID: row.ID, Status: row.Status, ProcessedRows: int(row.ProcessedRows),
-		CreatedCount: int(row.CreatedCount), SkippedCount: int(row.SkippedCount), ErrorCount: int(row.ErrorCount),
+		ID: row.ID, Status: row.Status,
+		Progress: Progress{
+			ProcessedRows: int(row.ProcessedRows), CreatedCount: int(row.CreatedCount),
+			SkippedCount: int(row.SkippedCount), ErrorCount: int(row.ErrorCount),
+		},
 	}
 	if row.UserID.Valid {
 		im.UserID = &row.UserID.Int64

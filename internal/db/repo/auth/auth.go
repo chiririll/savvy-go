@@ -46,26 +46,34 @@ func optString(raw db.NString) *string {
 // Users
 
 type User struct {
-	ID                 int64
-	Name, Email        string
-	Password           *string
-	Role               string
-	SSOOnly            bool
-	EmailVerified      bool
+	ID            int64
+	Name, Email   string
+	Password      *string
+	Role          string
+	SSOOnly       bool
+	EmailVerified bool
+	TwoFactorCredentials
+	Deleted   bool
+	CreatedAt *time.Time
+	UpdatedAt *time.Time
+}
+
+// TwoFactorCredentials holds the authenticator secret and its enrollment state.
+type TwoFactorCredentials struct {
 	TwoFactorSecret    *string
 	TwoFactorEnabled   bool
 	TwoFactorConfirmed bool
-	Deleted            bool
-	CreatedAt          *time.Time
-	UpdatedAt          *time.Time
 }
 
 func userFrom(r sqlc.User) User {
 	return User{
 		ID: r.ID, Name: r.Name, Email: r.Email, Role: r.Role,
-		Password: optString(r.Password), TwoFactorSecret: optString(r.TwoFactorSecret),
-		SSOOnly: r.IsSsoOnly != 0, EmailVerified: r.EmailVerified != 0, TwoFactorEnabled: r.TwoFactorEnabled != 0,
-		TwoFactorConfirmed: r.TwoFactorConfirmed != 0, Deleted: r.DeletedAt.Valid,
+		Password: optString(r.Password), SSOOnly: r.IsSsoOnly != 0, EmailVerified: r.EmailVerified != 0,
+		TwoFactorCredentials: TwoFactorCredentials{
+			TwoFactorSecret: optString(r.TwoFactorSecret), TwoFactorEnabled: r.TwoFactorEnabled != 0,
+			TwoFactorConfirmed: r.TwoFactorConfirmed != 0,
+		},
+		Deleted:   r.DeletedAt.Valid,
 		CreatedAt: optTime(r.CreatedAt), UpdatedAt: optTime(r.UpdatedAt),
 	}
 }

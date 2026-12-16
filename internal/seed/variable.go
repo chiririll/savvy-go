@@ -107,7 +107,7 @@ func (s *seeder) seedVariableExpense(
 			catID = kids[i].ID
 		}
 	}
-	return s.addTx("expense", acct.ID, &catID, amount, merchant, day, nil, nil, tagIDs)
+	return s.addTx("expense", acct.ID, &catID, amount, merchant, day, nil, tagIDs)
 }
 
 func (s *seeder) variableAccount(accounts map[string]*ledger.Account, cat string, amount float64) *ledger.Account {

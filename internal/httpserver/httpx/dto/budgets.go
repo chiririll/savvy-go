@@ -22,13 +22,11 @@ func NewBudgetProgress(p ledger.BudgetProgress) BudgetProgress {
 }
 
 type Budget struct {
-	ID              int64           `json:"id"`
-	Name            string          `json:"name"`
-	Amount          money.Money     `json:"amount"`
-	Currency        *Currency       `json:"currency"`
-	Period          string          `json:"period"`
-	StartDate       *string         `json:"startDate"`
-	EndDate         *string         `json:"endDate"`
+	ID       int64       `json:"id"`
+	Name     string      `json:"name"`
+	Amount   money.Money `json:"amount"`
+	Currency *Currency   `json:"currency"`
+	budgetPeriod
 	IsGlobal        bool            `json:"isGlobal"`
 	NotifyAtPercent *int            `json:"notifyAtPercent"`
 	IsActive        bool            `json:"isActive"`
@@ -37,13 +35,19 @@ type Budget struct {
 	Progress        *BudgetProgress `json:"progress"`
 }
 
+type budgetPeriod struct {
+	Period    string  `json:"period"`
+	StartDate *string `json:"startDate"`
+	EndDate   *string `json:"endDate"`
+}
+
 func NewBudget(b ledger.Budget) Budget {
 	return Budget{
 		ID: b.ID, Name: b.Name, Amount: b.Amount, Currency: ptr(b.Currency, NewCurrency),
-		Period: b.Period, StartDate: b.StartDate, EndDate: b.EndDate,
-		IsGlobal: b.IsGlobal, NotifyAtPercent: b.NotifyAtPercent, IsActive: b.IsActive,
-		Categories: Map(b.Categories, NewCategory),
-		Tags:       Map(b.Tags, NewTag),
+		budgetPeriod: budgetPeriod{Period: b.Period, StartDate: b.StartDate, EndDate: b.EndDate},
+		IsGlobal:     b.Scope.IsGlobal, NotifyAtPercent: b.NotifyAtPercent, IsActive: b.IsActive,
+		Categories: Map(b.Scope.Categories, NewCategory),
+		Tags:       Map(b.Scope.Tags, NewTag),
 		Progress:   ptr(b.Progress, NewBudgetProgress),
 	}
 }

@@ -20,6 +20,9 @@ describe('analyzeSource: functions', () => {
     it('counts parameters of a declaration', () => {
         const found = only(scan('function build(a, b, c, d, e, f) {}'), 'params')
         expect(found).toEqual([{ rule: 'params', file: 'sample.ts', line: 1, name: 'build', value: 6 }])
+        expect(found.some(isHard)).toBe(false)
+        expect(only(scan('function build(a, b, c, d, e, f, g) {}'), 'params').filter(isHard))
+            .toMatchObject([{ name: 'build', value: 7 }])
     })
 
     it('names a method after its class', () => {
@@ -153,20 +156,19 @@ describe('analyzeSource: type width', () => {
     it('counts direct class members', () => {
         const methods = repeat(15, (index) => `    method${index}() {}`)
         const found = only(scan(`class Store {\n    private state = 0\n${methods}\n}`), 'classMembers')
-        expect(found).toMatchObject([{ name: 'Store', line: 1, value: 16 }])
-        expect(found.some(isHard)).toBe(false)
+        expect(found.filter(isHard)).toMatchObject([{ name: 'Store', line: 1, value: 16 }])
     })
 
     it.each([
-        { declaration: 'interface Wide', member: 'field', suffix: ': string', rule: 'typeMembers' },
-        { declaration: 'type Wide =', member: 'field', suffix: ': string', rule: 'typeMembers' },
-        { declaration: 'class Wide', member: 'method', suffix: '() {}', rule: 'classMembers' },
-    ])('enforces the hard limit on $declaration', ({ declaration, member, suffix, rule }) => {
+        { declaration: 'interface Wide', member: 'field', suffix: ': string', rule: 'typeMembers', limit: 24 },
+        { declaration: 'type Wide =', member: 'field', suffix: ': string', rule: 'typeMembers', limit: 24 },
+        { declaration: 'class Wide', member: 'method', suffix: '() {}', rule: 'classMembers', limit: 15 },
+    ])('enforces the hard limit on $declaration', ({ declaration, member, suffix, rule, limit }) => {
         const type = (size: number) => `${declaration} {\n${repeat(size, (i) => `    ${member}${i}${suffix}`)}\n}`
         const hard = (code: string) => only(scan(code), rule).filter(isHard)
-        expect(hard(type(24))).toEqual([])
-        expect(hard(type(25))).toMatchObject([{ name: 'Wide', value: 25 }])
-        expect(hard(`// archtest:ignore ${rule} fixed API shape\nexport ${type(25)}`)).toEqual([])
+        expect(hard(type(limit))).toEqual([])
+        expect(hard(type(limit + 1))).toMatchObject([{ name: 'Wide', value: limit + 1 }])
+        expect(hard(`// archtest:ignore ${rule} fixed API shape\nexport ${type(limit + 1)}`)).toEqual([])
     })
 })
 

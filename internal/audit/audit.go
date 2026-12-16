@@ -125,7 +125,7 @@ func (l Log) Record(ctx context.Context, d store.DB, c Change) (int64, error) {
 		entity = &id
 	}
 	return repo.Repo{DB: d}.Insert(ctx, repo.New{
-		At: l.now(), Source: a.Source, UserID: a.UserID, TokenID: a.TokenID, TokenLabel: a.TokenLabel,
+		At: l.now(), Attribution: repo.Attribution{Source: a.Source, UserID: a.UserID, TokenID: a.TokenID, TokenLabel: a.TokenLabel},
 		EntityType: c.EntityType, EntityID: entity, Op: c.Op, Before: c.Before, After: c.After,
 		BatchID: c.BatchID, Details: c.Details,
 	})

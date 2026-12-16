@@ -21,15 +21,20 @@ type Repo struct{ DB store.DB }
 
 func (r Repo) q() *sqlc.Queries { return db.Q(r.DB) }
 
+// Attribution identifies who made a change and how they made it.
+type Attribution struct {
+	Source     string
+	UserID     *int64
+	TokenID    *int64
+	TokenLabel string
+}
+
 // Row is one audit_log row. Before and After are JSON snapshots, nil when the
 // entity did not exist before or after.
 type Row struct {
-	ID           int64
-	At           time.Time
-	Source       string
-	UserID       *int64
-	TokenID      *int64
-	TokenLabel   string
+	ID int64
+	At time.Time
+	Attribution
 	EntityType   string
 	EntityID     *int64
 	Op           string
@@ -42,11 +47,8 @@ type Row struct {
 
 // New is a row to write.
 type New struct {
-	At         time.Time
-	Source     string
-	UserID     *int64
-	TokenID    *int64
-	TokenLabel string
+	At time.Time
+	Attribution
 	EntityType string
 	EntityID   *int64
 	Op         string
@@ -88,8 +90,8 @@ func (r Repo) Insert(ctx context.Context, n New) (int64, error) {
 func rowOf(x sqlc.AuditLog) Row {
 	at, _ := db.ParseTimeString(x.At)
 	row := Row{
-		ID: x.ID, At: at, Source: x.Source, TokenLabel: x.TokenLabel.String, EntityType: x.EntityType, Op: x.Op,
-		BatchID: x.BatchID.String, Details: x.Details.String,
+		ID: x.ID, At: at, Attribution: Attribution{Source: x.Source, TokenLabel: x.TokenLabel.String},
+		EntityType: x.EntityType, Op: x.Op, BatchID: x.BatchID.String, Details: x.Details.String,
 	}
 	if x.UserID.Valid {
 		row.UserID = &x.UserID.Int64

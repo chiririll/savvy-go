@@ -13,6 +13,33 @@ import (
 	repo "savvy-go/internal/db/repo/transfers"
 )
 
+func TestRemoteTransferRecordFormat(t *testing.T) {
+	const payload = `{"uuid":"x","from":{"space":"a","account":1,"amount":100,"currency":"USD","decimals":2},` +
+		`"to":{"space":"b","account":2,"amount":200,"currency":"EUR","decimals":2},"date":"2026-03-01",` +
+		`"description":null,"created_by":null,"version":3,"deleted_at":null`
+	for _, tc := range []struct {
+		sigV int64
+		tail string
+	}{
+		{1, `,"sig_v":1,"signer_kid":"src","signature":"sig"}`},
+		{2, `,"sig_v":2,"signer_kid":"src","signature":"sig","destination_kid":"dst","destination_signature":"dsig"}`},
+	} {
+		want := payload + tc.tail
+		r := repo.Record{UUID: "x", SigV: tc.sigV, Status: transferInReview, Remote: &want}
+		tr := transferFromRecord(r)
+		if tr.Review == nil || *tr.Review != reviewCreatedRemote {
+			t.Fatalf("review = %v, want %s", tr.Review, reviewCreatedRemote)
+		}
+		got := recordOf(tr, tr.Review, nil)
+		if got.Payload != nil || got.Remote == nil || *got.Remote != want {
+			t.Fatalf("sig_v %d: remote record did not round-trip: %+v", tc.sigV, got)
+		}
+		if signed, ok := tr.payload(tc.sigV); !ok || string(signed) != payload+"}" {
+			t.Errorf("sig_v %d: signed payload = %s", tc.sigV, signed)
+		}
+	}
+}
+
 // mirror is the transaction of one side of a transfer in a space, with the
 // ids of its real and its space account; nil when the side has none.
 func (e *transferEnv) mirror(t *testing.T, spaceID int64, uuid string) *ledgerrepo.Tx {

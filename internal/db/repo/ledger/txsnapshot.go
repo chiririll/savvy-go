@@ -14,20 +14,25 @@ import (
 // currency of each line; a payment has no currency of its own, it is the
 // currency of its account.
 type TxSnapshot struct {
-	ID             int64             `json:"id"`
-	Type           string            `json:"type"`
-	Status         string            `json:"status"`
-	Description    *string           `json:"description,omitempty"`
-	Date           *string           `json:"date,omitempty"`
-	DayOrder       *int64            `json:"day_order,omitempty"`
-	ExternalSource *string           `json:"external_source,omitempty"`
-	ExternalID     *string           `json:"external_id,omitempty"`
-	CreatedBy      *int64            `json:"created_by,omitempty"`
-	CreatedAt      *time.Time        `json:"created_at,omitempty"`
-	UpdatedAt      *time.Time        `json:"updated_at,omitempty"`
-	Payments       []PaymentSnapshot `json:"payments"`
-	Lines          []LineSnapshot    `json:"lines"`
-	TagIDs         []int64           `json:"tag_ids"`
+	ID             int64      `json:"id"`
+	Type           string     `json:"type"`
+	Status         string     `json:"status"`
+	Description    *string    `json:"description,omitempty"`
+	Date           *string    `json:"date,omitempty"`
+	DayOrder       *int64     `json:"day_order,omitempty"`
+	ExternalSource *string    `json:"external_source,omitempty"`
+	ExternalID     *string    `json:"external_id,omitempty"`
+	CreatedBy      *int64     `json:"created_by,omitempty"`
+	CreatedAt      *time.Time `json:"created_at,omitempty"`
+	UpdatedAt      *time.Time `json:"updated_at,omitempty"`
+	txSnapshotDetails
+}
+
+// txSnapshotDetails holds the related rows, embedded to keep audit JSON flat.
+type txSnapshotDetails struct {
+	Payments []PaymentSnapshot `json:"payments"`
+	Lines    []LineSnapshot    `json:"lines"`
+	TagIDs   []int64           `json:"tag_ids"`
 }
 
 // PaymentSnapshot is a payment: signed minor units of the account's currency.
@@ -91,7 +96,7 @@ func snapshotOf(tx Tx) *TxSnapshot {
 		ID: tx.ID, Type: tx.Type, Status: tx.Status, Description: tx.Description, Date: tx.Date, DayOrder: tx.DayOrder,
 		ExternalSource: tx.ExternalSource, ExternalID: tx.ExternalID, CreatedBy: tx.CreatedBy,
 		CreatedAt: tx.CreatedAt, UpdatedAt: tx.UpdatedAt,
-		Payments: []PaymentSnapshot{}, Lines: []LineSnapshot{}, TagIDs: []int64{},
+		txSnapshotDetails: txSnapshotDetails{Payments: []PaymentSnapshot{}, Lines: []LineSnapshot{}, TagIDs: []int64{}},
 	}
 	for _, p := range tx.Payments {
 		s.Payments = append(s.Payments, PaymentSnapshot{

@@ -55,7 +55,7 @@ func (s *seeder) seedRent(accounts map[string]*ledger.Account, rent *ledger.Cate
 		return nil
 	}
 	return s.addTx("expense", accounts["checking"].ID, &rent.ID, 2150,
-		"Rent — Greystar Apartments", d, nil, nil, nil)
+		"Rent — Greystar Apartments", d, nil, nil)
 }
 
 func (s *seeder) seedUtilities(accounts map[string]*ledger.Account, cat *ledger.Category, month time.Time) error {
@@ -69,7 +69,7 @@ func (s *seeder) seedUtilities(accounts map[string]*ledger.Account, cat *ledger.
 			winter = 1.4
 		}
 		amt := round2(float64(s.mtRand(u.lo, u.hi)) * winter)
-		if err := s.addTx("expense", accounts["checking"].ID, &cat.ID, amt, u.name, d, nil, nil, nil); err != nil {
+		if err := s.addTx("expense", accounts["checking"].ID, &cat.ID, amt, u.name, d, nil, nil); err != nil {
 			return err
 		}
 	}
@@ -83,7 +83,7 @@ func (s *seeder) seedSubscriptions(accounts map[string]*ledger.Account, cat *led
 			continue
 		}
 		if err := s.addTx("expense", accounts["credit"].ID, &cat.ID, sub.price,
-			sub.name+" subscription", d, nil, nil, nil); err != nil {
+			sub.name+" subscription", d, nil, nil); err != nil {
 			return err
 		}
 	}

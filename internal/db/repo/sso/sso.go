@@ -16,24 +16,26 @@ type Repo struct{ DB store.DB }
 
 func (r Repo) q() *sqlc.Queries { return db.Q(r.DB) }
 
-// Provider is an identity provider row. Config, Secrets, ClaimMappings and
-// RoleMapping are JSON text, empty when unset.
+// Provider is an identity provider row.
 type Provider struct {
-	ID                                              int64
-	Name, Slug, Protocol, Preset, DefaultRole       string
-	Enabled, AllowJIT, SyncRoleOnLogin, LinkByEmail bool
-	SortOrder                                       int
-	Config, Secrets, ClaimMappings, RoleMapping     string
-	CreatedAt, UpdatedAt                            *time.Time
+	ID int64
+	Save
+	CreatedAt, UpdatedAt *time.Time
 }
 
 func providerFrom(row sqlc.IdentityProvider) Provider {
 	p := Provider{
-		ID: row.ID, Name: row.Name, Slug: row.Slug, Protocol: row.Protocol, Preset: row.Preset,
-		Enabled: row.Enabled != 0, SortOrder: int(row.SortOrder), DefaultRole: row.DefaultRole,
-		AllowJIT: row.AllowJit != 0, SyncRoleOnLogin: row.SyncRoleOnLogin != 0, LinkByEmail: row.LinkByEmail != 0,
-		Config: row.Config.String, Secrets: row.Secrets.String,
-		ClaimMappings: row.ClaimMappings.String, RoleMapping: row.RoleMapping.String,
+		ID: row.ID,
+		Save: Save{
+			Name: row.Name, Slug: row.Slug, Protocol: row.Protocol, Preset: row.Preset,
+			Enabled: row.Enabled != 0, SortOrder: int(row.SortOrder),
+			Config: row.Config.String, Secrets: row.Secrets.String,
+			LoginPolicy: LoginPolicy{
+				DefaultRole: row.DefaultRole, AllowJIT: row.AllowJit != 0,
+				SyncRoleOnLogin: row.SyncRoleOnLogin != 0, LinkByEmail: row.LinkByEmail != 0,
+				ClaimMappings: row.ClaimMappings.String, RoleMapping: row.RoleMapping.String,
+			},
+		},
 	}
 	if t, ok := db.ParseTime(row.CreatedAt); ok {
 		p.CreatedAt = &t
@@ -75,12 +77,22 @@ func (r Repo) CountEnabled(ctx context.Context) (int, error) {
 	return int(n), err
 }
 
-// Save is the writable part of a provider.
+// Save is the writable part of a provider. Config and Secrets are JSON text,
+// empty when unset.
 type Save struct {
-	Name, Slug, Protocol, Preset, DefaultRole       string
-	Enabled, AllowJIT, SyncRoleOnLogin, LinkByEmail bool
-	SortOrder                                       int
-	Config, Secrets, ClaimMappings, RoleMapping     string
+	Name, Slug, Protocol, Preset string
+	Enabled                      bool
+	SortOrder                    int
+	Config, Secrets              string
+	LoginPolicy
+}
+
+// LoginPolicy controls account linking, provisioning and role assignment.
+// ClaimMappings and RoleMapping are JSON text, empty when unset.
+type LoginPolicy struct {
+	ClaimMappings, RoleMapping             string
+	DefaultRole                            string
+	AllowJIT, SyncRoleOnLogin, LinkByEmail bool
 }
 
 func (r Repo) Insert(ctx context.Context, p Save, now time.Time) (int64, error) {

@@ -33,13 +33,19 @@ type Budget struct {
 	Period          string
 	StartDate       *string
 	EndDate         *string
-	IsGlobal        bool
 	NotifyAtPercent *int
 	IsActive        bool
 	Currency        *Currency
-	Categories      []Category
-	Tags            []Tag
+	Scope           BudgetScope
 	Progress        *BudgetProgress
+}
+
+// BudgetScope selects the spending counted toward a budget. Global budgets
+// ignore the category filter but still apply the tag filter.
+type BudgetScope struct {
+	IsGlobal   bool
+	Categories []Category
+	Tags       []Tag
 }
 
 type BudgetInput struct {
@@ -52,10 +58,16 @@ type BudgetInput struct {
 	IsGlobal        *bool
 	NotifyAtPercent *int
 	IsActive        *bool
-	CategoryIDs     []int64
-	TagIDs          []int64
-	HasCategoryIDs  bool
-	HasTagIDs       bool
+	Links           BudgetLinksInput
+}
+
+// BudgetLinksInput holds the linked categories and tags. On update, a Has flag
+// distinguishes an omitted list from an explicit clear.
+type BudgetLinksInput struct {
+	CategoryIDs    []int64
+	TagIDs         []int64
+	HasCategoryIDs bool
+	HasTagIDs      bool
 }
 
 type Budgets struct{ DB store.DB }
@@ -98,10 +110,10 @@ func (s Budgets) Create(ctx context.Context, in BudgetInput) (*Budget, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo().SetBudgetCategories(ctx, id, in.CategoryIDs); err != nil {
+	if err := s.repo().SetBudgetCategories(ctx, id, in.Links.CategoryIDs); err != nil {
 		return nil, err
 	}
-	if err := s.repo().SetBudgetTags(ctx, id, in.TagIDs); err != nil {
+	if err := s.repo().SetBudgetTags(ctx, id, in.Links.TagIDs); err != nil {
 		return nil, err
 	}
 	return s.ByID(ctx, id)
@@ -121,7 +133,7 @@ func (s Budgets) Update(ctx context.Context, id int64, in BudgetInput) (*Budget,
 	if in.Period == "" {
 		in.Period = cur.Period
 	}
-	global := cur.IsGlobal
+	global := cur.Scope.IsGlobal
 	if in.IsGlobal != nil {
 		global = *in.IsGlobal
 	}
@@ -144,13 +156,13 @@ func (s Budgets) Update(ctx context.Context, id int64, in BudgetInput) (*Budget,
 	if err != nil {
 		return nil, err
 	}
-	if in.HasCategoryIDs {
-		if err := s.repo().SetBudgetCategories(ctx, id, in.CategoryIDs); err != nil {
+	if in.Links.HasCategoryIDs {
+		if err := s.repo().SetBudgetCategories(ctx, id, in.Links.CategoryIDs); err != nil {
 			return nil, err
 		}
 	}
-	if in.HasTagIDs {
-		if err := s.repo().SetBudgetTags(ctx, id, in.TagIDs); err != nil {
+	if in.Links.HasTagIDs {
+		if err := s.repo().SetBudgetTags(ctx, id, in.Links.TagIDs); err != nil {
 			return nil, err
 		}
 	}
@@ -185,16 +197,16 @@ func (s Budgets) spent(ctx context.Context, b *Budget, start, end time.Time) mon
 	}
 
 	var catIDs []int64
-	if !b.IsGlobal {
-		if len(b.Categories) == 0 {
+	if !b.Scope.IsGlobal {
+		if len(b.Scope.Categories) == 0 {
 			return money.Zero(unit)
 		}
-		for _, c := range b.Categories {
+		for _, c := range b.Scope.Categories {
 			catIDs = append(catIDs, c.ID)
 		}
 	}
 	var tagIDs []int64
-	for _, t := range b.Tags {
+	for _, t := range b.Scope.Tags {
 		tagIDs = append(tagIDs, t.ID)
 	}
 	spent, err := s.repo().
@@ -268,14 +280,14 @@ func (s Budgets) list(ctx context.Context, id *int64) ([]Budget, error) {
 		currencyID := r.Amount.Unit().ID
 		out[i] = Budget{
 			ID: r.ID, Name: r.Name, Amount: r.Amount, CurrencyID: &currencyID, Period: r.Period,
-			StartDate: r.StartDate, EndDate: r.EndDate, IsGlobal: r.IsGlobal, NotifyAtPercent: r.NotifyAtPercent,
-			IsActive: r.IsActive,
+			StartDate: r.StartDate, EndDate: r.EndDate, NotifyAtPercent: r.NotifyAtPercent, IsActive: r.IsActive,
+			Scope: BudgetScope{IsGlobal: r.IsGlobal},
 		}
 		if c, _ := curs.ByID(ctx, currencyID); c != nil {
 			out[i].Currency = c
 		}
-		out[i].Categories, _ = s.cats(ctx, r.ID)
-		out[i].Tags, _ = s.tags(ctx, r.ID)
+		out[i].Scope.Categories, _ = s.cats(ctx, r.ID)
+		out[i].Scope.Tags, _ = s.tags(ctx, r.ID)
 		p := s.CalculateProgress(ctx, &out[i])
 		out[i].Progress = &p
 	}

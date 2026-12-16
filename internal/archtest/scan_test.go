@@ -45,7 +45,7 @@ var rules = []rule{
 	{ruleFuncLines, 60, 200, "lines in a function"},
 	{ruleNesting, 4, 8, "nested blocks in a function"},
 	{ruleComplexity, 15, 40, "branches in a function (cyclomatic complexity)"},
-	{ruleParams, 5, 10, "parameters of a function"},
+	{ruleParams, 5, 8, "parameters of a function"},
 	{ruleFileLines, 600, 800, "lines in a file"},
 	{ruleLineWidth, 120, 160, "characters in a line"},
 	// Many imports mean a file that knows too much about the rest of the code.
@@ -54,7 +54,7 @@ var rules = []rule{
 	// A name that joins two ideas with And/Or usually does two jobs. Soft
 	// only: a hard limit would punish legitimate names like ValidateOrFail.
 	{ruleNameJoins, 0, auditOnly, "And/Or in a name"},
-	{ruleStructFields, 12, 24, "direct fields in a struct"},
+	{ruleStructFields, 12, 18, "direct fields in a struct"},
 	{ruleInterfaceMembers, 8, 18, "direct members in an interface"},
 	{ruleIgnoreNoWhy, 0, 0, "archtest:ignore without a reason"},
 }

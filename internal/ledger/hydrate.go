@@ -70,9 +70,9 @@ func (s Transactions) hydrateWith(ctx context.Context, rows []repo.Tx, rel *Rela
 	out := make([]Transaction, 0, len(rows))
 	for _, r := range rows {
 		t := Transaction{
-			ID: r.ID, Type: r.Type, Description: r.Description, Date: r.Date, Status: r.Status,
-			ExternalSource: r.ExternalSource, ExternalID: r.ExternalID, CreatedAt: r.CreatedAt, RecurringID: r.RecurringID,
-			Payments: make([]Payment, len(r.Payments)), Lines: make([]Line, len(r.Lines)),
+			ID: r.ID, Type: r.Type, Description: r.Description, Date: r.Date, Status: r.Status, RecurringID: r.RecurringID,
+			transactionOrigin: transactionOrigin{ExternalSource: r.ExternalSource, ExternalID: r.ExternalID, CreatedAt: r.CreatedAt},
+			Payments:          make([]Payment, len(r.Payments)), Lines: make([]Line, len(r.Lines)),
 			Tags: make([]Tag, len(r.Tags)), Reasons: reasonsOf(r),
 		}
 		for i, p := range r.Payments {

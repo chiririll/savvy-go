@@ -58,18 +58,18 @@ type Source struct {
 
 	now func() time.Time
 
-	mu        sync.Mutex
-	meta      []ledger.Currency
-	metaUntil time.Time
-	// metaBuiltIn is set while meta is the short built-in list, because the
-	// names file has never been fetched.
-	metaBuiltIn bool
-	// metaFailed is set while the last fetch of the names file failed and its
-	// retry window is running.
-	metaFailed bool
+	mu   sync.Mutex
+	meta cachedMetadata
 	// lastRefresh is when Refresh last let a retry through.
 	lastRefresh time.Time
 	rates       map[string]cachedRates // by upper-case base code; for updates only
+}
+
+type cachedMetadata struct {
+	list    []ledger.Currency
+	until   time.Time
+	builtIn bool // the names file has never been fetched, so list is the built-in fallback
+	failed  bool // the last fetch failed; until is the end of the retry window
 }
 
 type cachedRates struct {
@@ -167,7 +167,7 @@ func (s *Source) CatalogStatus(ctx context.Context, base string) (list []ledger.
 		c.Rate = rates[c.Code]
 		out[i] = c
 	}
-	return out, s.metaBuiltIn
+	return out, s.meta.builtIn
 }
 
 // fetchRates loads base's file: its numbers say how many units of each
@@ -208,17 +208,17 @@ type remoteCurrency struct {
 // metaList returns the currencies' names, symbols and decimals. The caller
 // holds the lock.
 func (s *Source) metaList(ctx context.Context) []ledger.Currency {
-	if s.now().Before(s.metaUntil) {
-		return s.meta
+	if s.now().Before(s.meta.until) {
+		return s.meta.list
 	}
 	var raw map[string]remoteCurrency
 	if err := s.fetchJSON(ctx, s.MetaURL, &raw); err != nil || len(raw) == 0 {
-		if s.meta == nil {
-			s.meta = fallbackMeta()
-			s.metaBuiltIn = true
+		if s.meta.list == nil {
+			s.meta.list = fallbackMeta()
+			s.meta.builtIn = true
 		}
-		s.metaUntil, s.metaFailed = s.now().Add(s.Retry), true
-		return s.meta
+		s.meta.until, s.meta.failed = s.now().Add(s.Retry), true
+		return s.meta.list
 	}
 	list := make([]ledger.Currency, 0, len(raw))
 	for key, r := range raw {
@@ -233,9 +233,7 @@ func (s *Source) metaList(ctx context.Context) []ledger.Currency {
 		list = append(list, ledger.Currency{Code: code, Name: r.Name, Symbol: symbol, Decimals: r.DecimalDigits})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Code < list[j].Code })
-	s.meta = list
-	s.metaBuiltIn, s.metaFailed = false, false
-	s.metaUntil = s.now().Add(s.TTL)
+	s.meta = cachedMetadata{list: list, until: s.now().Add(s.TTL)}
 	return list
 }
 
@@ -293,8 +291,8 @@ func (s *Source) Refresh() bool {
 		return false
 	}
 	s.lastRefresh = now
-	if s.metaFailed {
-		s.metaUntil = time.Time{}
+	if s.meta.failed {
+		s.meta.until = time.Time{}
 	}
 	for base, c := range s.rates {
 		if c.failed {
