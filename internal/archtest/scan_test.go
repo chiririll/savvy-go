@@ -25,17 +25,21 @@ type rule struct {
 }
 
 const (
-	ruleFuncLines   = "funcLines"
-	ruleNesting     = "nesting"
-	ruleComplexity  = "complexity"
-	ruleParams      = "params"
-	ruleFileLines   = "fileLines"
-	ruleLineWidth   = "lineWidth"
-	ruleImports     = "imports"
-	ruleNameWords   = "nameWords"
-	ruleNameJoins   = "nameJoins"
-	ruleIgnoreNoWhy = "ignoreWithoutReason"
+	ruleFuncLines        = "funcLines"
+	ruleNesting          = "nesting"
+	ruleComplexity       = "complexity"
+	ruleParams           = "params"
+	ruleFileLines        = "fileLines"
+	ruleLineWidth        = "lineWidth"
+	ruleImports          = "imports"
+	ruleNameWords        = "nameWords"
+	ruleNameJoins        = "nameJoins"
+	ruleStructFields     = "structFields"
+	ruleInterfaceMembers = "interfaceMembers"
+	ruleIgnoreNoWhy      = "ignoreWithoutReason"
 )
+
+const auditOnly = -1
 
 var rules = []rule{
 	{ruleFuncLines, 60, 200, "lines in a function"},
@@ -49,7 +53,9 @@ var rules = []rule{
 	{ruleNameWords, 6, 8, "words in a name"},
 	// A name that joins two ideas with And/Or usually does two jobs. Soft
 	// only: a hard limit would punish legitimate names like ValidateOrFail.
-	{ruleNameJoins, 0, 1 << 30, "And/Or in a name"},
+	{ruleNameJoins, 0, auditOnly, "And/Or in a name"},
+	{ruleStructFields, 12, 24, "direct fields in a struct"},
+	{ruleInterfaceMembers, 8, 18, "direct members in an interface"},
 	{ruleIgnoreNoWhy, 0, 0, "archtest:ignore without a reason"},
 }
 
@@ -70,7 +76,10 @@ type finding struct {
 	value int
 }
 
-func (f finding) hard() bool { return f.value > rulesByName[f.rule].hard }
+func (f finding) hard() bool {
+	limit := rulesByName[f.rule].hard
+	return limit != auditOnly && f.value > limit
+}
 
 const repoRoot = "../.."
 
@@ -169,6 +178,7 @@ func analyzeFile(fset *token.FileSet, file *ast.File, rel string, src []byte) []
 				switch s := spec.(type) {
 				case *ast.TypeSpec:
 					checkName(add, s.Name.Pos(), s.Name.Name, s.Name.Name, false, ignored)
+					checkTypeWidth(add, s, ignored)
 				case *ast.ValueSpec:
 					for _, n := range s.Names {
 						checkName(add, n.Pos(), n.Name, n.Name, false, ignored)
@@ -181,6 +191,16 @@ func analyzeFile(fset *token.FileSet, file *ast.File, rel string, src []byte) []
 }
 
 type addFunc = func(ruleName string, pos token.Pos, name string, value int, ignored map[string]bool)
+
+func checkTypeWidth(add addFunc, spec *ast.TypeSpec, ignored map[string]bool) {
+	name := spec.Name
+	switch typ := spec.Type.(type) {
+	case *ast.StructType:
+		add(ruleStructFields, name.Pos(), name.Name, typ.Fields.NumFields(), ignored)
+	case *ast.InterfaceType:
+		add(ruleInterfaceMembers, name.Pos(), name.Name, typ.Methods.NumFields(), ignored)
+	}
+}
 
 func checkName(add addFunc, pos token.Pos, label, name string, isTest bool, ignored map[string]bool) {
 	words := splitWords(name)

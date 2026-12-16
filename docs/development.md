@@ -21,6 +21,17 @@ Two layers, in Go (`internal/archtest`) and in the frontend (`resources/ts/lib/c
 - **Hard limits** fail `go test ./...` and `npm test` on code that is clearly out of hand: a function over 200 lines, nesting deeper than 8, a name over 8 words, a line over 160 characters and similar. Limits differ where the language does: a component may be 500 lines, and test titles count words.
 - **Soft limits** never fail. `mage test:audit` (or `go test -tags audit ./internal/archtest -run Audit -v`, `npm run audit`) prints everything above them, worst first, as a cleanup worklist.
 
+Type width counts direct fields or members, not nested or inherited ones. A count above the soft limit appears in the audit; a count above the hard limit fails the code-shape test.
+
+| Type | Soft limit | Hard limit |
+| --- | ---: | ---: |
+| Go struct (`structFields`) | 12 | 24 |
+| Go interface (`interfaceMembers`) | 8 | 18 |
+| TypeScript interface or object type alias (`typeMembers`) | 12 | 24 |
+| TypeScript class (`classMembers`) | 15 | 24 |
+
+Split types along responsibility boundaries. If a type must stay wide (for example, to match a fixed API payload), use a justified exception.
+
 A justified exception goes in the doc comment, `//archtest:ignore funcLines <reason>`, or in the frontend above the declaration, `// archtest:ignore funcLines <reason>`.
 
 ### Demo data

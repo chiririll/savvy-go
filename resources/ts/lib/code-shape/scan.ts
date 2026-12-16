@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSync, visitorKeys } from 'oxc-parser'
-import type { Comment, ImportDeclaration, Node } from 'oxc-parser'
+import type { Class, Comment, ImportDeclaration, Node } from 'oxc-parser'
 
 /*
  * Measures how hard the frontend code is to read. The Go side does the same in
@@ -35,7 +35,9 @@ export const RULES: Rule[] = [
     { name: 'titleWords', soft: 12, hard: 16, what: 'words in a test title' },
     // A name that joins two ideas with And/Or usually does two jobs. Soft only:
     // a hard limit would punish legitimate names like validateOrFail.
-    { name: 'nameJoins', soft: 0, hard: Number.MAX_SAFE_INTEGER, what: 'And/Or in a name' },
+    { name: 'nameJoins', soft: 0, hard: Infinity, what: 'And/Or in a name' },
+    { name: 'typeMembers', soft: 12, hard: 24, what: 'direct members in an interface or object type alias' },
+    { name: 'classMembers', soft: 15, hard: 24, what: 'direct members in a class' },
     { name: 'ignoreWithoutReason', soft: 0, hard: 0, what: 'archtest:ignore without a reason' },
 ]
 
@@ -169,7 +171,14 @@ export function analyzeSource(text: string, rel: string): Finding[] {
                 }
             }
         } else if (isNamedDeclaration(node) && node.id) {
-            checkName(node.id, node.id.name, ignoreDirectives(node, node.id.name))
+            const { name } = node.id
+            const ignored = ignoreDirectives(node, name)
+            const start = declarationStart(node, parents)
+            checkName(node.id, name, ignored)
+            if (node.type === 'ClassDeclaration') add('classMembers', start, name, node.body.body.length, ignored)
+            else if (node.type === 'TSInterfaceDeclaration') add('typeMembers', start, name, node.body.body.length, ignored)
+            else if (node.typeAnnotation.type === 'TSTypeLiteral')
+                add('typeMembers', start, name, node.typeAnnotation.members.length, ignored)
         } else if (node.type === 'CallExpression') {
             const title = testTitle(node)
             if (title !== null) add('titleWords', node, title, title.split(/\s+/).filter(Boolean).length, new Set())
@@ -182,10 +191,9 @@ export function analyzeSource(text: string, rel: string): Finding[] {
 
 const NAMED_DECLARATIONS = new Set(['ClassDeclaration', 'TSInterfaceDeclaration', 'TSTypeAliasDeclaration'])
 
-type NamedDeclaration = Extract<
-    Node,
-    { type: 'ClassDeclaration' | 'TSInterfaceDeclaration' | 'TSTypeAliasDeclaration' }
->
+type NamedDeclaration =
+    | (Class & { type: 'ClassDeclaration' })
+    | Extract<Node, { type: 'TSInterfaceDeclaration' | 'TSTypeAliasDeclaration' }>
 
 const isNamedDeclaration = (node: Node): node is NamedDeclaration => NAMED_DECLARATIONS.has(node.type)
 

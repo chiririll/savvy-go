@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analyzeSource, splitWords } from './scan'
+import { analyzeSource, isHard, splitWords } from './scan'
 import type { Finding } from './scan'
 
 const scan = (code: string, rel = 'sample.ts'): Finding[] => analyzeSource(code, rel)
@@ -129,6 +129,44 @@ describe('analyzeSource: files', () => {
     it('parses tsx', () => {
         const code = 'export function View(a, b, c, d, e, f) {\n    return <div>{a}</div>\n}'
         expect(only(scan(code, 'View.tsx'), 'params')).toMatchObject([{ name: 'View' }])
+    })
+})
+
+describe('analyzeSource: type width', () => {
+    const fields = repeat(13, (index) => `    field${index}: string`)
+
+    it('counts direct interface and object type members, not nested or inherited ones', () => {
+        const code = [
+            'interface Props extends Base {', fields, '}',
+            'type Options = {', fields, '}',
+            `type Nested = { value: {\n${fields}\n} }`,
+            'type Alias = Props | Options',
+        ].join('\n')
+        const found = only(scan(code), 'typeMembers')
+        expect(found.map(({ name, line, value }) => [name, line, value])).toEqual([
+            ['Props', 1, 13],
+            ['Options', 16, 13],
+        ])
+        expect(found.some(isHard)).toBe(false)
+    })
+
+    it('counts direct class members', () => {
+        const methods = repeat(15, (index) => `    method${index}() {}`)
+        const found = only(scan(`class Store {\n    private state = 0\n${methods}\n}`), 'classMembers')
+        expect(found).toMatchObject([{ name: 'Store', line: 1, value: 16 }])
+        expect(found.some(isHard)).toBe(false)
+    })
+
+    it.each([
+        { declaration: 'interface Wide', member: 'field', suffix: ': string', rule: 'typeMembers' },
+        { declaration: 'type Wide =', member: 'field', suffix: ': string', rule: 'typeMembers' },
+        { declaration: 'class Wide', member: 'method', suffix: '() {}', rule: 'classMembers' },
+    ])('enforces the hard limit on $declaration', ({ declaration, member, suffix, rule }) => {
+        const type = (size: number) => `${declaration} {\n${repeat(size, (i) => `    ${member}${i}${suffix}`)}\n}`
+        const hard = (code: string) => only(scan(code), rule).filter(isHard)
+        expect(hard(type(24))).toEqual([])
+        expect(hard(type(25))).toMatchObject([{ name: 'Wide', value: 25 }])
+        expect(hard(`// archtest:ignore ${rule} fixed API shape\nexport ${type(25)}`)).toEqual([])
     })
 })
 
