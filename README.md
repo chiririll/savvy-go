@@ -71,6 +71,7 @@ Fully responsive design built with ShadCN/UI — track expenses from your phone 
 - [Spaces and roles](docs/spaces.md) — spaces, server and space roles, invitations, linked spaces and transfers
 - [Split payments](docs/split-payments.md) — one purchase paid with several accounts or currencies, change, several categories
 - [Transactions](docs/transactions.md) — search field, filters, the `/` palette and its keywords, the form, recurring transactions
+- [Reports](docs/reports.md) — read the spending activity calendar
 - [Accounts and reconciliation](docs/accounts.md) — the Accounts tabs, inactive accounts, reconciling balances
 - [Envelopes](docs/envelopes.md) — money in your accounts marked for a goal, how it is filled, API and MCP
 - [Deployment](docs/deployment.md) — Docker Compose, first run, configuration, reverse proxies, health checks, Kubernetes, packages, updating

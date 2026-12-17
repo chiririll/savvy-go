@@ -108,10 +108,18 @@ type HeatmapDay struct {
 	Count int
 }
 
+type HeatmapWindow struct {
+	Start         string
+	End           string
+	SelectedStart string
+	SelectedEnd   string
+}
+
 type HeatmapReport struct {
 	Items    []HeatmapDay
 	Max      money.Money
 	Currency string
+	Window   *HeatmapWindow
 }
 
 // TxSummaryReport is the total of one transaction type with its averages. The

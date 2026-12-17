@@ -122,6 +122,10 @@ paths:
       tags: [Reports]
       summary: Activity heatmap
       parameters:
+        - name: year_context
+          in: query
+          description: Show the past year through today plus the selected dates, or the selected calendar year in year mode. Includes calendar bounds and selected dates in window; future days have no data items.
+          schema: {type: boolean, default: false}
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
         - {name: start_date, in: query, schema: {type: string, format: date}}

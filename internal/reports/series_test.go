@@ -3,6 +3,7 @@ package reports
 import (
 	"context"
 	"testing"
+	"time"
 
 	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
@@ -299,6 +300,42 @@ func TestHeatmapCoversEveryDayFindsPeak(t *testing.T) {
 		t.Errorf("transactions on the 15th: %d", last.Count)
 	}
 	wantMoney(t, "an empty day", got.Items[1].Value, usd(e.moneyEnv, "0"))
+}
+
+func TestAnnualHeatmapCalendar(t *testing.T) {
+	e := newSeriesEnv(t)
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "90", "2023-01-01")
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "20", "2023-03-01")
+	e.add(t, "expense", e.usdAcc.ID, &e.fun.ID, "50", "2023-03-01")
+	svc := Service{DB: e.db}
+	today := time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC)
+
+	for _, tc := range []struct {
+		name     string
+		filter   Filter
+		window   HeatmapWindow
+		wantPeak string
+	}{
+		{"default", Filter{}, HeatmapWindow{"2023-02-26", "2024-02-29", "2024-01-31", "2024-02-29"}, "20"},
+		{"short historical period", Filter{PeriodType: "month", PeriodValue: "2023-07"}, HeatmapWindow{"2023-02-26", "2024-02-29", "2023-07-01", "2023-07-31"}, "20"},
+		{"outside rolling year", Filter{PeriodType: "month", PeriodValue: "2023-01"}, HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-01", "2023-01-31"}, "90"},
+		{"long period", Filter{PeriodType: "custom", StartDate: "2023-01-02", EndDate: "2024-02-29"}, HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-02", "2024-02-29"}, "90"},
+		{"past year", Filter{PeriodType: "year", PeriodValue: "2023"}, HeatmapWindow{"2023-01-01", "2023-12-31", "2023-01-01", "2023-12-31"}, "90"},
+		{"current year", Filter{PeriodType: "year", PeriodValue: "2024"}, HeatmapWindow{"2024-01-01", "2024-12-31", "2024-01-01", "2024-12-31"}, "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.filter.CategoryIDs = []int64{e.food.ID}
+			got := svc.annualHeatmap(e.ctx, tc.filter, today)
+			if got.Window == nil || *got.Window != tc.window {
+				t.Fatalf("window %+v, want %+v", got.Window, tc.window)
+			}
+			lastDay := min(tc.window.End, "2024-02-29")
+			if len(got.Items) == 0 || got.Items[0].Date != tc.window.Start || got.Items[len(got.Items)-1].Date != lastDay {
+				t.Fatalf("expected cells from %s through %s, got %d cells", tc.window.Start, lastDay, len(got.Items))
+			}
+			wantMoney(t, "peak", got.Max, usd(e.moneyEnv, tc.wantPeak))
+		})
+	}
 }
 
 func TestReportsEmptySpaceEmptyNotBroken(t *testing.T) {

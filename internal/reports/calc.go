@@ -347,8 +347,42 @@ func (s Service) CashFlowOverTime(ctx context.Context, f Filter, groupBy string)
 }
 
 func (s Service) Heatmap(ctx context.Context, f Filter) HeatmapReport {
+	return s.heatmap(ctx, f, f.Range(s.now()))
+}
+
+// AnnualHeatmap shows a rolling year and the selected period, or the selected calendar year on its own.
+func (s Service) AnnualHeatmap(ctx context.Context, f Filter) HeatmapReport {
+	return s.annualHeatmap(ctx, f, dateOnly(s.now()))
+}
+
+func (s Service) annualHeatmap(ctx context.Context, f Filter, today time.Time) HeatmapReport {
+	selected := f.Range(today)
+	window := selected
+	if f.PeriodType != "year" {
+		y, m, d := calendar.AddMonths(today, -12).AddDate(0, 0, 1).Date()
+		start := time.Date(y, m, d, 0, 0, 0, 0, today.Location())
+		if start.Before(window.Start) {
+			window.Start = start
+		}
+		window.Start = window.Start.AddDate(0, 0, -int(window.Start.Weekday()))
+		if today.After(window.End) {
+			window.End = today
+		}
+	}
+	dataRange := window
+	if today.Before(dataRange.End) {
+		dataRange.End = today
+	}
+	got := s.heatmap(ctx, f, dataRange)
+	got.Window = &HeatmapWindow{
+		Start: window.Start.Format("2006-01-02"), End: window.End.Format("2006-01-02"),
+		SelectedStart: selected.Start.Format("2006-01-02"), SelectedEnd: selected.End.Format("2006-01-02"),
+	}
+	return got
+}
+
+func (s Service) heatmap(ctx context.Context, f Filter, r dateRange) HeatmapReport {
 	q := s.open(ctx, f)
-	r := f.Range(s.now())
 	daily := q.daily("expense", r)
 	items := []HeatmapDay{}
 	peak := q.zero()

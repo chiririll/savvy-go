@@ -103,6 +103,7 @@ export interface ActivityHeatmapData {
     items: HeatmapDataPoint[]
     max: number
     currency: string | null
+    window?: { start: string; end: string; selectedStart: string; selectedEnd: string }
 }
 
 // Transaction Reports (Expenses/Income)
@@ -265,7 +266,7 @@ export const reportsApi = {
         }),
 
     getActivityHeatmap: (filters: ReportFilters) =>
-        api.get<ActivityHeatmapData>('/reports/activity-heatmap', { params: buildParams(filters) }),
+        api.get<ActivityHeatmapData>('/reports/activity-heatmap', { params: { ...buildParams(filters), year_context: 'true' } }),
 
     // Transaction Reports (Expenses/Income)
     getTransactionSummary: (filters: ReportFilters, type: ReportTransactionType) =>

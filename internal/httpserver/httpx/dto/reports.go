@@ -185,10 +185,18 @@ type HeatmapDay struct {
 	Count int         `json:"count"`
 }
 
+type HeatmapWindow struct {
+	Start         string `json:"start"`
+	End           string `json:"end"`
+	SelectedStart string `json:"selectedStart"`
+	SelectedEnd   string `json:"selectedEnd"`
+}
+
 type Heatmap struct {
-	Items    []HeatmapDay `json:"items"`
-	Max      money.Money  `json:"max"`
-	Currency *string      `json:"currency"`
+	Items    []HeatmapDay   `json:"items"`
+	Max      money.Money    `json:"max"`
+	Currency *string        `json:"currency"`
+	Window   *HeatmapWindow `json:"window,omitempty"`
 }
 
 func NewHeatmap(r reports.HeatmapReport) Heatmap {
@@ -196,6 +204,7 @@ func NewHeatmap(r reports.HeatmapReport) Heatmap {
 		Items:    Map(r.Items, func(d reports.HeatmapDay) HeatmapDay { return HeatmapDay(d) }),
 		Max:      r.Max,
 		Currency: reportCurrency(r.Currency),
+		Window:   (*HeatmapWindow)(r.Window),
 	}
 }
 
