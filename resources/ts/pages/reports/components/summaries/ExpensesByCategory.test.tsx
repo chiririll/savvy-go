@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CategoryExpense } from '@/api/reports'
@@ -22,7 +22,7 @@ const row = (id: number, name: string, current: number, extra: Partial<CategoryE
 })
 const categories = [
     row(1, 'Leisure', 45, { children: [row(2, 'Cinema', 40, { parentId: 1 }), row(1, 'Leisure', 5, { parentId: 1 })] }),
-    row(3, 'Food', 30),
+    row(3, 'Food', 30, { color: null }),
 ]
 vi.mock('@/hooks', () => ({
     useExpensesByCategory: () => ({ data: { categories, currency: 'USD' }, isLoading: false, error: null }),
@@ -39,6 +39,17 @@ describe('ExpensesByCategory', () => {
         expect(screen.getByText('Leisure')).toBeTruthy()
         expect(screen.getByText('Food')).toBeTruthy()
         expect(screen.queryByText('Cinema')).toBeNull()
+    })
+
+    it('uses a neutral color for an unset category color and preserves a saved one', () => {
+        render(<ExpensesByCategory filters={DEFAULT_FILTERS} />)
+        const background = (name: string) => {
+            const button = screen.getByRole('button', { name: new RegExp(name) })
+            const icon = within(button).getByText('🎬')
+            return getComputedStyle(icon.parentElement!).backgroundColor
+        }
+        expect(background('Food')).toBe('rgb(100, 116, 139)')
+        expect(background('🎬 Leisure')).toBe('rgb(37, 99, 235)')
     })
 
     it('opens a parent into its subcategories, naming its own lines apart', () => {

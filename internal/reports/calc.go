@@ -99,7 +99,7 @@ type catTotal struct {
 	ID    int64
 	Name  string
 	Icon  string
-	Color string
+	Color *string
 	// ParentID is the parent category, 0 for a top-level one.
 	ParentID int64
 	Total    money.Money
@@ -110,7 +110,7 @@ func (q report) byCategory(typ string, r dateRange) []catTotal {
 	for _, x := range reportdb.SumGroupedByCategory(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
 		out = append(out, catTotal{
 			ID: x.ID, Name: x.Name, Icon: coalesce(x.Icon.String, "circle"),
-			Color: coalesce(x.Color.String, "#64748b"), ParentID: x.ParentID, Total: x.Total,
+			Color: ptrIfSet(x.Color.String), ParentID: x.ParentID, Total: x.Total,
 		})
 	}
 	return out
@@ -299,7 +299,7 @@ func (s Service) CategorySummary(ctx context.Context, f Filter, typ string) ([]l
 		amount := x.Total
 		out = append(out, ledger.Category{
 			ID: x.ID, Name: x.Name, Type: typ,
-			Icon: ptrTo(x.Icon), Color: ptrTo(x.Color), TotalAmount: &amount,
+			Icon: ptrTo(x.Icon), Color: x.Color, TotalAmount: &amount,
 		})
 		total = total.Add(amount)
 	}

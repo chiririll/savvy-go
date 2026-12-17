@@ -137,8 +137,8 @@ func TestExpensesCategoryComparesWithEarlierPeriod(t *testing.T) {
 	wantMoney(t, "food before", byName["Food"].Previous, usd(e.moneyEnv, "20"))
 	wantMoney(t, "fun now", byName["Fun"].Current, usd(e.moneyEnv, "5"))
 	wantMoney(t, "fun before", byName["Fun"].Previous, usd(e.moneyEnv, "0"))
-	if byName["Food"].Icon == "" || byName["Food"].Color == "" {
-		t.Errorf("a category without an icon or colour gets defaults: %+v", byName["Food"])
+	if byName["Food"].Icon != "circle" || byName["Food"].Color != nil {
+		t.Errorf("a category without an icon or colour gets a default icon and no colour: %+v", byName["Food"])
 	}
 }
 
@@ -165,7 +165,7 @@ func TestCategorySummaryTotalsTheType(t *testing.T) {
 	}
 	var sum money.Money = money.Zero(e.usd.Unit())
 	for _, c := range cats {
-		if c.Type != "expense" || c.TotalAmount == nil {
+		if c.Type != "expense" || c.TotalAmount == nil || c.Color != nil {
 			t.Fatalf("category %+v", c)
 		}
 		sum = sum.Add(*c.TotalAmount)
@@ -221,8 +221,8 @@ func TestTxDynamicsTotalLinePerCategory(t *testing.T) {
 		}
 	}
 	income := (Service{DB: e.db}).TxDynamics(e.ctx, janRange, "income", "day")
-	if got.Datasets[0].Color == income.Datasets[0].Color {
-		t.Error("income and expense lines must differ in colour")
+	if got.Datasets[0].Color != nil || income.Datasets[0].Color != nil {
+		t.Error("total lines should leave colour to the client")
 	}
 }
 
@@ -242,7 +242,7 @@ func TestTxTopLargestFirstInBase(t *testing.T) {
 	if got.Items[0].Category != nil || got.Items[0].Account.Name != "jpy" {
 		t.Errorf("the yen expense has no category: %+v", got.Items[0])
 	}
-	if c := got.Items[1].Category; c == nil || c.Name != "Fun" {
+	if c := got.Items[1].Category; c == nil || c.Name != "Fun" || c.Color != nil {
 		t.Errorf("category %+v", c)
 	}
 	if def := svc.TxTop(e.ctx, janRange, "expense", 0); len(def.Items) != 3 {
@@ -385,7 +385,7 @@ func TestTxCategoryPointsChildrenAtTheirParent(t *testing.T) {
 	if parents["Cinema"] != group.ID || parents["Food"] != 0 || len(got.Items) != 2 {
 		t.Fatalf("items %+v", got.Items)
 	}
-	if len(got.Parents) != 1 || got.Parents[0].ID != group.ID || got.Parents[0].Color != "#123456" {
+	if len(got.Parents) != 1 || got.Parents[0].ID != group.ID || got.Parents[0].Color == nil || *got.Parents[0].Color != "#123456" {
 		t.Fatalf("parents %+v", got.Parents)
 	}
 	wantMoney(t, "total", got.Total, usd(e.moneyEnv, "100"))

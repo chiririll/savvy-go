@@ -16,7 +16,7 @@ const dates = ['2030-01-01', '2030-01-02', '2030-01-03']
 const dynamics = (currency: string | null, scale = 1): TransactionDynamicsData => ({
     dates,
     datasets: [
-        { id: 0, name: 'Total', color: '#3b82f6', data: [100 * scale, 250 * scale, 80 * scale] },
+        { id: 0, name: 'Total', color: null, data: [100 * scale, 250 * scale, 80 * scale] },
         { id: 1, name: 'Groceries', color: '#16a34a', data: [60 * scale, 150 * scale, 30 * scale] },
         { id: 2, name: 'Rent', color: '#f97316', data: [40 * scale, 100 * scale, 50 * scale] },
     ],

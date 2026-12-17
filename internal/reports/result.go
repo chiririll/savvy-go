@@ -91,7 +91,8 @@ type ExpensePaceReport struct {
 type CategoryExpense struct {
 	ID                int64
 	ParentID          int64
-	Name, Icon, Color string
+	Name, Icon        string
+	Color             *string
 	Current, Previous money.Money
 	Children          []CategoryExpense
 }
@@ -151,18 +152,20 @@ type TxSummaryReport struct {
 // 0 for a top-level category; the share is the category's own lines, never its
 // children's.
 type CategoryShare struct {
-	ID                int64
-	ParentID          int64
-	Name, Icon, Color string
-	Value             money.Money
-	Percentage        float64
+	ID         int64
+	ParentID   int64
+	Name, Icon string
+	Color      *string
+	Value      money.Money
+	Percentage float64
 }
 
 // CategoryRef names a parent category that Items point to, whether or not it
 // has lines of its own.
 type CategoryRef struct {
-	ID                int64
-	Name, Icon, Color string
+	ID         int64
+	Name, Icon string
+	Color      *string
 }
 
 type TxByCategoryReport struct {
@@ -177,7 +180,7 @@ type TxByCategoryReport struct {
 type DynamicsSeries struct {
 	ID    int64
 	Name  string
-	Color string
+	Color *string
 	Data  []money.Money
 }
 
@@ -188,8 +191,9 @@ type TxDynamicsReport struct {
 }
 
 type TopCategory struct {
-	ID                int64
-	Name, Icon, Color string
+	ID         int64
+	Name, Icon string
+	Color      *string
 }
 
 type TopAccount struct {

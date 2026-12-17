@@ -62,7 +62,7 @@ export interface CategoryExpense {
     parentId?: number
     name: string
     icon: string
-    color: string
+    color: string | null
     /** On a parent: its whole group, subcategories included. */
     current: number
     previous: number
@@ -125,7 +125,7 @@ export interface TransactionCategoryItem {
     parentId?: number
     name: string
     icon: string
-    color: string
+    color: string | null
     value: number
     percentage: number
 }
@@ -135,7 +135,7 @@ export interface TransactionCategoryParent {
     id: number
     name: string
     icon: string
-    color: string
+    color: string | null
 }
 
 export interface TransactionsByCategoryData {
@@ -148,7 +148,7 @@ export interface TransactionsByCategoryData {
 export interface TransactionDynamicsDataset {
     id: number
     name: string
-    color: string
+    color: string | null
     data: number[]
 }
 
@@ -168,7 +168,7 @@ export interface TopTransactionItem {
         id: number
         name: string
         icon: string
-        color: string
+        color: string | null
     } | null
     /** The account that moved the most. */
     account: {

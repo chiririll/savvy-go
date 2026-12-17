@@ -110,6 +110,7 @@ paths:
     get:
       tags: [Reports]
       summary: Expenses by category
+      description: Category and subcategory colors are their saved values, or null when unset.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -170,6 +171,7 @@ paths:
     get:
       tags: [Reports]
       summary: Transactions by category
+      description: Item and parent category colors are their saved values, or null when unset.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -184,6 +186,7 @@ paths:
     get:
       tags: [Reports]
       summary: Transactions dynamics
+      description: Category series colors are their saved values, or null when unset. The total series (id 0) always has a null color.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -198,6 +201,7 @@ paths:
     get:
       tags: [Reports]
       summary: Top transactions
+      description: A transaction category's color is its saved value, or null when unset.
       parameters:
         - {name: limit, in: query, schema: {type: integer}}
         - {name: type, in: query, schema: {type: string, default: expense}}

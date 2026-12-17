@@ -5,7 +5,7 @@ import ReactECharts from '@/components/shared/charts/ReactECharts'
 import { legendTextStyle, useChartTheme } from '@/lib/ui/chart-theme'
 import { formatCurrency } from '@/lib/utils'
 import { localizeDefaultName } from '@/lib/format/localized-name'
-import { CATEGORY_COLORS } from '@/constants'
+import { DEFAULT_CATEGORY_CHART_COLOR } from '@/constants/colors'
 import type { useCategorySummary, useTotalBalance } from '@/hooks'
 
 type CategorySummary = NonNullable<ReturnType<typeof useCategorySummary>['data']>
@@ -28,10 +28,10 @@ export function ExpensesByCategoryCard({ summary, currency, isError }: ExpensesB
         const categoryCurrency = summary.currency || currency
         const data = summary.data
             .filter((c) => (c.totalAmount ?? 0) > 0)
-            .map((c, i) => ({
+            .map((c) => ({
                 name: localizeDefaultName(c.name),
                 value: c.totalAmount ?? 0,
-                itemStyle: { color: c.color || CATEGORY_COLORS[i % CATEGORY_COLORS.length] },
+                itemStyle: { color: c.color ?? DEFAULT_CATEGORY_CHART_COLOR },
             }))
 
         return {

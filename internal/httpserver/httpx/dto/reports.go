@@ -149,7 +149,7 @@ type CategoryExpense struct {
 	ParentID int64       `json:"parentId,omitempty"`
 	Name     string      `json:"name"`
 	Icon     string      `json:"icon"`
-	Color    string      `json:"color"`
+	Color    *string     `json:"color"`
 	Current  money.Money `json:"current"`
 	Previous money.Money `json:"previous"`
 	// Children are a parent's parts, its own lines among them under its id.
@@ -252,16 +252,16 @@ type CategoryShare struct {
 	ParentID   int64       `json:"parentId"`
 	Name       string      `json:"name"`
 	Icon       string      `json:"icon"`
-	Color      string      `json:"color"`
+	Color      *string     `json:"color"`
 	Value      money.Money `json:"value"`
 	Percentage float64     `json:"percentage"`
 }
 
 type CategoryRef struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Icon  string `json:"icon"`
-	Color string `json:"color"`
+	ID    int64   `json:"id"`
+	Name  string  `json:"name"`
+	Icon  string  `json:"icon"`
+	Color *string `json:"color"`
 }
 
 type TxByCategory struct {
@@ -283,7 +283,7 @@ func NewTxByCategory(r reports.TxByCategoryReport) TxByCategory {
 type DynamicsSeries struct {
 	ID    int64         `json:"id"`
 	Name  string        `json:"name"`
-	Color string        `json:"color"`
+	Color *string       `json:"color"`
 	Data  []money.Money `json:"data"`
 }
 
@@ -304,10 +304,10 @@ func NewTxDynamics(r reports.TxDynamicsReport) TxDynamics {
 }
 
 type TopCategory struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Icon  string `json:"icon"`
-	Color string `json:"color"`
+	ID    int64   `json:"id"`
+	Name  string  `json:"name"`
+	Icon  string  `json:"icon"`
+	Color *string `json:"color"`
 }
 
 type TopAccount struct {

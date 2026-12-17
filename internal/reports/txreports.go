@@ -71,11 +71,7 @@ func (s Service) TxDynamics(ctx context.Context, f Filter, typ, groupBy string) 
 		}
 		return data
 	}
-	color := "#22c55e"
-	if typ == "expense" {
-		color = "#ef4444"
-	}
-	datasets := []DynamicsSeries{{ID: 0, Name: "Total", Color: color, Data: series(0)}}
+	datasets := []DynamicsSeries{{ID: 0, Name: "Total", Data: series(0)}}
 	for _, c := range q.byCategory(typ, r) {
 		datasets = append(datasets, DynamicsSeries{ID: c.ID, Name: c.Name, Color: c.Color, Data: series(c.ID)})
 	}
@@ -93,7 +89,7 @@ func (s Service) TxTop(ctx context.Context, f Filter, typ string, limit int) TxT
 		if x.CatID.Valid {
 			cat = &TopCategory{
 				ID: x.CatID.Int64, Name: x.CatName.String,
-				Icon: coalesce(x.Icon.String, "circle"), Color: coalesce(x.Color.String, "#64748b"),
+				Icon: coalesce(x.Icon.String, "circle"), Color: ptrIfSet(x.Color.String),
 			}
 		}
 		items = append(items, TopTransaction{
@@ -134,7 +130,7 @@ func (s Service) parentsOf(ctx context.Context, items []CategoryShare) []Categor
 		out = append(out, CategoryRef{
 			ID: c.ID, Name: c.Name,
 			Icon:  coalesce(strOr(c.Icon), "circle"),
-			Color: coalesce(strOr(c.Color), "#64748b"),
+			Color: ptrIfSet(strOr(c.Color)),
 		})
 	}
 	return out

@@ -9,9 +9,8 @@ import { useTransactionReportTop } from '@/hooks'
 import { formatCurrency, cn } from '@/lib/utils'
 import type { ReportFilters } from '../../types'
 import type { ReportTransactionType } from '@/api/reports'
+import { DEFAULT_CATEGORY_CHART_COLOR } from '@/constants/colors'
 import { topTransactionAccount, topTransactionCategory, topTransactionTitle } from '../../top-transaction'
-
-const NEUTRAL_COLOR = '#64748b'
 
 interface TopTransactionsProps {
     filters: ReportFilters
@@ -106,7 +105,7 @@ export function TopTransactions({ filters, type, limit = 10 }: TopTransactionsPr
                                 </div>
                                 <div
                                     className="flex items-center justify-center size-9 rounded-lg flex-shrink-0"
-                                    style={{ backgroundColor: transaction.category?.color ?? NEUTRAL_COLOR }}
+                                    style={{ backgroundColor: transaction.category?.color ?? DEFAULT_CATEGORY_CHART_COLOR }}
                                 >
                                     <span className="text-lg">{transaction.category?.icon ?? '◌'}</span>
                                 </div>

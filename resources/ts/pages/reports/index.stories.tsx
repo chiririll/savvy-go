@@ -80,7 +80,7 @@ const reports = (currency: string | null, scale = 1) => [
     reply('get', '/reports/transactions/by-category', byCategory(currency)),
     reply('get', '/reports/transactions/dynamics', {
         dates: ['2030-01-01', '2030-01-02'],
-        datasets: [{ id: 0, name: 'Total', color: '#3b82f6', data: [100, 200] }],
+        datasets: [{ id: 0, name: 'Total', color: null, data: [100, 200] }],
         currency,
     }),
     reply('get', '/reports/transactions/top', { currency, items: [] }),

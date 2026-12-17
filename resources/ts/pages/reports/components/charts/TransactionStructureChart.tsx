@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTransactionReportByCategory } from '@/hooks'
 import { localizeDefaultName } from '@/lib/format/localized-name'
+import { DEFAULT_CATEGORY_CHART_COLOR } from '@/constants/colors'
 import type { ReportFilters } from '../../types'
 import type { ReportTransactionType } from '@/api/reports'
 import { StructureChart } from './StructureChart'
@@ -37,8 +38,11 @@ export function TransactionStructureChart({ filters, type }: TransactionStructur
             return {
                 name: own ? t('reports.structure.ownLines', { name }) : name,
                 value: item.value,
-                color: item.color,
-                parent: parent && { name: localizeDefaultName(parent.name), color: parent.color },
+                color: item.color ?? DEFAULT_CATEGORY_CHART_COLOR,
+                parent: parent && {
+                    name: localizeDefaultName(parent.name),
+                    color: parent.color ?? DEFAULT_CATEGORY_CHART_COLOR,
+                },
             }
         })
     }, [data, i18n.language])

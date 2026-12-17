@@ -66,6 +66,40 @@ func TestReportShapes(t *testing.T) {
 	}
 }
 
+func TestReportDefaultColorsAreNull(t *testing.T) {
+	check := func(row any) {
+		t.Helper()
+		if color, ok := row.(map[string]any)["color"]; !ok || color != nil {
+			t.Errorf("expected explicit null color in %v", row)
+		}
+	}
+	expenses := decode(t, dto.NewExpensesByCategory(reports.ExpensesByCategoryReport{
+		Categories: []reports.CategoryExpense{{Children: []reports.CategoryExpense{{}}}},
+	}))
+	parent := expenses["categories"].([]any)[0].(map[string]any)
+	check(parent)
+	check(parent["children"].([]any)[0])
+
+	structure := decode(t, dto.NewTxByCategory(reports.TxByCategoryReport{
+		Items: []reports.CategoryShare{{}}, Parents: []reports.CategoryRef{{}},
+	}))
+	check(structure["items"].([]any)[0])
+	check(structure["parents"].([]any)[0])
+
+	saved := "#123456"
+	dynamics := decode(t, dto.NewTxDynamics(reports.TxDynamicsReport{Datasets: []reports.DynamicsSeries{
+		{Name: "Total"}, {ID: 1, Name: "Food", Color: &saved},
+	}}))
+	datasets := dynamics["datasets"].([]any)
+	check(datasets[0])
+	if color := datasets[1].(map[string]any)["color"]; color != saved {
+		t.Errorf("saved color = %v, want %s", color, saved)
+	}
+
+	top := decode(t, dto.NewTxTop(reports.TxTopReport{Items: []reports.TopTransaction{{Category: &reports.TopCategory{}}}}))
+	check(top["items"].([]any)[0].(map[string]any)["category"])
+}
+
 func TestMoneyFlowShape(t *testing.T) {
 	transferred := money.New(1250, money.Unit{ID: 1, Decimals: 2})
 	flow := decode(t, dto.NewMoneyFlow(reports.MoneyFlowReport{
