@@ -125,7 +125,7 @@ type reportArgs struct {
 var mcpReadNeeds = map[string]string{
 	"list_accounts": "accounts", "get_balance": "accounts", "get_balance_history": "accounts",
 	"list_categories": "categories", "list_tags": "tags", "list_currencies": "currencies",
-	"list_budgets": "budgets", "list_debts": "debts", "get_debts_summary": "debts",
+	"list_budgets": "budgets", "list_envelopes": "budgets", "list_debts": "debts", "get_debts_summary": "debts",
 	"list_transactions": "transactions", "get_transaction": "transactions", "get_transactions_summary": "transactions",
 	"get_transactions_day_totals": "transactions",
 	"get_report":                  "reports", "list_automation_rules": "automation", "get_automation_rule": "automation",
@@ -166,6 +166,9 @@ func (h Handler) addSimpleReadTools(srv *mcp.Server) {
 		"/currencies",
 	)
 	spaceTool("list_budgets", "List budgets", "List budgets with their progress.", "/budgets")
+	spaceTool("list_envelopes", "List envelopes",
+		"List envelopes in priority order: per target how much the accounts cover now, and per source account "+
+			"how much of its balance is assigned and unassigned.", "/envelopes")
 	spaceTool("list_debts", "List debts", "List debts: what is owed and to whom, with payment progress.", "/debts")
 	spaceTool("get_debts_summary", "Debts summary", "Totals of the space's debts.", "/debts-summary")
 	spaceTool(

@@ -146,9 +146,9 @@ type Category struct {
 	Icon      sql.NullString
 	Color     sql.NullString
 	IsDefault int64
-	ParentID  sql.NullInt64
 	CreatedAt sql.NullString
 	UpdatedAt sql.NullString
+	ParentID  sql.NullInt64
 }
 
 type CreditCard struct {
@@ -189,6 +189,28 @@ type EmailVerificationToken struct {
 	TokenHash string
 	ExpiresAt string
 	CreatedAt sql.NullString
+}
+
+type Envelope struct {
+	ID        int64
+	Name      string
+	SortOrder int64
+	ClosedAt  sql.NullString
+	CreatedAt sql.NullString
+	UpdatedAt sql.NullString
+}
+
+type EnvelopeSource struct {
+	EnvelopeID int64
+	AccountID  int64
+	Position   int64
+	Cap        sql.NullInt64
+}
+
+type EnvelopeTarget struct {
+	EnvelopeID int64
+	CurrencyID int64
+	Amount     int64
 }
 
 type IdentityProvider struct {

@@ -33,6 +33,7 @@ func (s *Server) newScope(id int64, role string, d store.DB) *httpx.SpaceScope {
 		CreditCards: ledger.CreditCards{Accounts: accounts},
 		Recurring:   recurring.Service{DB: d, Ledger: func(h store.DB) recurring.Occurrences { return ledger.Templates{DB: h} }},
 		Budgets:     ledger.Budgets{DB: d},
+		Envelopes:   ledger.Envelopes{DB: d},
 		Automation:  automation.Service{DB: d, Txs: txs},
 		Reports:     reports.Service{DB: d, Loc: locator.Get[appconfig.Config](s.loc).Location},
 		Imports:     importer.Service{DB: d, Uploads: locator.Get[uploads.Service](s.loc), Txs: txs},

@@ -1,6 +1,7 @@
 export * from './accounts'
 export * from './automation'
 export * from './budgets'
+export * from './envelopes'
 export * from './categories'
 export * from './currencies'
 export * from './debts'

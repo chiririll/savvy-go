@@ -9,7 +9,7 @@ import { numberToAmount } from '@/lib/format/decimal-amount'
 const QUERY_KEY = ['reconciliations']
 
 /** A point moves the balance of its account from its date on, so everything built on balances is stale after a write. */
-const RECONCILIATION_INVALIDATE = [QUERY_KEY, ['accounts'], ['reports'], ['transactions'], ['budgets']] as const
+const RECONCILIATION_INVALIDATE = [QUERY_KEY, ['accounts'], ['reports'], ['transactions'], ['budgets'], ['envelopes']] as const
 
 /** Every reconciliation day, newest first. */
 export function useAllReconciliationDays() {

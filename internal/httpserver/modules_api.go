@@ -12,4 +12,5 @@ import (
 	_ "savvy-go/internal/httpserver/api/creditcards"
 	_ "savvy-go/internal/httpserver/api/currencies"
 	_ "savvy-go/internal/httpserver/api/debts"
+	_ "savvy-go/internal/httpserver/api/envelopes"
 )

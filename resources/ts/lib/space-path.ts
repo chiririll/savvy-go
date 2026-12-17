@@ -23,6 +23,7 @@ export const SPACE_ROOTS = new Set([
     'recurring',
     'recurring-upcoming',
     'budgets',
+    'envelopes',
     'automation-rules',
     's3',
 ])

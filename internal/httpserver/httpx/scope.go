@@ -36,6 +36,7 @@ type SpaceScope struct {
 	CreditCards ledger.CreditCards
 	Recurring   recurring.Service
 	Budgets     ledger.Budgets
+	Envelopes   ledger.Envelopes
 	Automation  automation.Service
 	Reports     reports.Service
 	Imports     importer.Service

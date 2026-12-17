@@ -38,6 +38,7 @@ The data covers the transaction model, not only plain expenses. Most are one pay
 - an income split between two accounts, and a transfer between currencies with a wire fee;
 - a **pending shopping list** in each space (a task list in the notes of its lines, items ticked off or not yet) that moves no balance until it is confirmed.
 - **reconciliation points** in the Demo space: checking, savings, cash and the euro account are pinned on the last day of each of the three previous months; the second month leaves checking 46.50 short, the other points match the ledger.
+- **envelopes** in the Demo space: an emergency fund, a trip in dollars and euros, a laptop whose capped sources can never cover it (so it is always short) and closed winter tires.
 
 Categories have subcategories: Demo splits groceries, eating out and transport into several (with transactions in them) and Pets into vet and pet food, Family Budget has two under School & kids, and Studio GmbH has some under software and travel. Demo's budgets list the subcategories of their category.
 

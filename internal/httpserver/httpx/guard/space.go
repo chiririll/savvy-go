@@ -91,7 +91,9 @@ var spaceSegments = map[string]string{
 	"reconciliations": "accounts", "reconciliations-days": "accounts",
 	"automation-rules": "automation",
 	"budgets":          "budgets",
-	"categories":       "categories", "categories-summary": "categories",
+	// Envelopes mark account money for a goal: the budgets permission.
+	"envelopes":  "budgets",
+	"categories": "categories", "categories-summary": "categories",
 	"currencies": "currencies",
 	"debts":      "debts", "debts-summary": "debts",
 	// A card is an account: its token permission is the accounts one.

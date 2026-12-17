@@ -28,6 +28,10 @@ The **Reconciliations** tab lists the days that have points, newest first. Each 
 
 A day with points has a line **Reconciled** with the total difference of the day in the base currency (`Reconciled -49.5`, shortened to `1.5K` or `2M` for big sums; just **Reconciled** when it is zero). The **?** button next to it opens the details: per account the actual balance, the expected one, the difference and the note, with a button to delete the point.
 
+## Envelopes
+
+An account of type bank, cash or crypto can be a source of an [envelope](envelopes.md). Its row then shows the **unassigned** amount, the part of the balance no envelope has marked. Deactivating the account makes envelopes take nothing from it.
+
 ### API and MCP
 
 Points are part of the accounts permission, see [Reconciliation points](api.md#reconciliation-points). The MCP tools are `reconcile_account`, `list_reconciliations` and `delete_reconciliation`, see [MCP](mcp.md).

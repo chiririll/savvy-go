@@ -44,6 +44,7 @@ Open http://localhost:8080 and create your account. For Docker Compose, reverse 
 - **Recurring transactions** — scheduled payments (daily, weekly, monthly, yearly)
 - **Automation rules** — auto-categorize transactions based on conditions
 - **Budgets and debts** — limits with progress, loans and borrowings with payment history
+- **Envelopes** — mark money in your accounts for a goal, per currency, filled by priority
 - **Categories & tags** — flexible organization
 - **Rich analytics** — Sankey diagrams, heatmaps, net worth tracking, expense pace
 - **CSV import** — import transactions from bank exports with duplicate detection
@@ -71,6 +72,7 @@ Fully responsive design built with ShadCN/UI — track expenses from your phone 
 - [Split payments](docs/split-payments.md) — one purchase paid with several accounts or currencies, change, several categories
 - [Transactions](docs/transactions.md) — search field, filters, the `/` palette and its keywords, the form, recurring transactions
 - [Accounts and reconciliation](docs/accounts.md) — the Accounts tabs, inactive accounts, reconciling balances
+- [Envelopes](docs/envelopes.md) — money in your accounts marked for a goal, how it is filled, API and MCP
 - [Deployment](docs/deployment.md) — Docker Compose, first run, configuration, reverse proxies, health checks, Kubernetes, packages, updating
 - [Email and security](docs/email-and-security.md) — email setup, confirmation, password links, rate limits, two-factor lockout
 - [Data and backups](docs/data-and-backups.md) — the data directory, the signing key, backups and upgrading from the Laravel version
