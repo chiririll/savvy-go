@@ -199,10 +199,12 @@ describe('money flow report', () => {
 
         // CI's TypeScript check enforces the frontend side of the contract.
         expectTypeOf<SankeyNode['kind']>().toEqualTypeOf<(typeof kinds)[number]>()
-        expectTypeOf<SankeyNode>().toExtend<{ entityId: number | null }>()
-        expectTypeOf<SankeyNode['entityId']>().toEqualTypeOf<number | null>()
-        expectTypeOf<SankeyNode['currencyCode']>().toEqualTypeOf<string | null>()
-        expectTypeOf<SankeyNode['itemStyle']>().toEqualTypeOf<{ color: string } | null>()
+        expectTypeOf<Extract<SankeyNode, { kind: 'account' }>['entity']>()
+            .toEqualTypeOf<{ id: number; currencyCode: string }>()
+        expectTypeOf<Extract<SankeyNode, { kind: 'income' | 'expense' }>['entity']>()
+            .toEqualTypeOf<{ id: number | null }>()
+        expectTypeOf<Extract<SankeyNode, { kind: 'kept' | 'fromBalance' | 'transfer-space' }>>()
+            .not.toHaveProperty('entity')
         expectTypeOf<MoneyFlowData['totals']['transferred']>().toEqualTypeOf<number>()
     })
 })

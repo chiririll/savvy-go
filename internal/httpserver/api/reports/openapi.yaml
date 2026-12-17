@@ -37,21 +37,35 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [name, kind, entityId, currencyCode, itemStyle]
+                      required: [name, kind]
                       properties:
                         name: {type: string, description: Unique node name used by link endpoints.}
                         kind:
                           type: string
                           enum: [income, account, expense, kept, fromBalance, transfer-space]
-                        entityId: {type: integer, format: int64, nullable: true, description: Account or category ID; null for nodes without a backing entity.}
-                        currencyCode: {type: string, nullable: true, description: Native account currency; null for non-account nodes.}
-                        itemStyle:
-                          type: object
-                          nullable: true
-                          description: Backend style for non-account nodes; null for accounts styled by the client.
-                          required: [color]
+                      oneOf:
+                        - required: [entity]
                           properties:
-                            color: {type: string}
+                            kind: {enum: [account]}
+                            entity:
+                              type: object
+                              required: [id, currencyCode]
+                              additionalProperties: false
+                              properties:
+                                id: {type: integer, format: int64}
+                                currencyCode: {type: string, description: Native account currency.}
+                        - required: [entity]
+                          properties:
+                            kind: {enum: [income, expense]}
+                            entity:
+                              type: object
+                              required: [id]
+                              additionalProperties: false
+                              properties:
+                                id: {type: integer, format: int64, nullable: true, description: Null for uncategorised flows.}
+                        - properties:
+                            kind: {enum: [kept, fromBalance, transfer-space]}
+                          not: {required: [entity]}
                   links:
                     type: array
                     items:

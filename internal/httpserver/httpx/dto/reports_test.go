@@ -67,29 +67,32 @@ func TestReportShapes(t *testing.T) {
 }
 
 func TestMoneyFlowShape(t *testing.T) {
-	id := int64(42)
 	transferred := money.New(1250, money.Unit{ID: 1, Decimals: 2})
 	flow := decode(t, dto.NewMoneyFlow(reports.MoneyFlowReport{
 		Nodes: []reports.FlowNode{
-			{Name: "Cash", Kind: reports.FlowAccount, EntityID: &id, CurrencyCode: "EUR"},
-			{Name: "__kept__", Kind: reports.FlowKept, Color: "#3b82f6"},
+			{Name: "Cash", Kind: reports.FlowAccount, Entity: reports.FlowAccountRef{ID: 42, CurrencyCode: "EUR"}},
+			{Name: "Food", Kind: reports.FlowExpense, Entity: reports.FlowCategoryRef{ID: 7}},
+			{Name: "__uncategorised__", Kind: reports.FlowExpense, Entity: reports.FlowCategoryRef{}},
+			{Name: "__kept__", Kind: reports.FlowKept},
 		},
 		Totals: reports.FlowTotals{Transferred: transferred}, Currency: "USD",
 	}))
 	nodes := flow["nodes"].([]any)
 	account := nodes[0].(map[string]any)
-	if account["name"] != "Cash" || account["kind"] != "account" || account["entityId"] != 42.0 || account["currencyCode"] != "EUR" {
+	ref, _ := account["entity"].(map[string]any)
+	if len(account) != 3 || account["name"] != "Cash" || account["kind"] != "account" || len(ref) != 2 || ref["id"] != 42.0 || ref["currencyCode"] != "EUR" {
 		t.Errorf("account node = %v", account)
 	}
-	if style, present := account["itemStyle"]; !present || style != nil {
-		t.Errorf("account style = %v, want explicit null", style)
+	for i, want := range []any{7.0, nil} {
+		node := nodes[i+1].(map[string]any)
+		ref, _ := node["entity"].(map[string]any)
+		if id, ok := ref["id"]; !ok || id != want || len(ref) != 1 || len(node) != 3 || node["kind"] != "expense" {
+			t.Errorf("category node = %v, want category ID %v", node, want)
+		}
 	}
-	kept := nodes[1].(map[string]any)
-	if code, present := kept["currencyCode"]; !present || code != nil || kept["itemStyle"].(map[string]any)["color"] != "#3b82f6" {
-		t.Errorf("kept node = %v, want color and explicit null currencyCode", kept)
-	}
-	if id, present := kept["entityId"]; !present || id != nil || kept["name"] != "__kept__" || kept["kind"] != "kept" {
-		t.Errorf("kept node = %v, want explicit null entityId", kept)
+	kept := nodes[3].(map[string]any)
+	if len(kept) != 2 || kept["name"] != "__kept__" || kept["kind"] != "kept" {
+		t.Errorf("kept node = %v, want only name and kind", kept)
 	}
 	if flow["totals"].(map[string]any)["transferred"] != 12.5 || flow["currency"] != "USD" {
 		t.Errorf("flow = %v", flow)

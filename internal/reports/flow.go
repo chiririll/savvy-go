@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"savvy-go/internal/db/filter"
-
 	"savvy-go/internal/money"
 )
 
@@ -14,15 +13,15 @@ func (s Service) MoneyFlow(ctx context.Context, f Filter) MoneyFlowReport {
 	q := s.open(ctx, f)
 	r := f.Range(s.now())
 	g := flowGraph{
-		zero: q.zero(), entities: map[flowKey]filter.FlowEntity{}, edges: map[flowEdge]money.Money{},
+		zero: q.zero(), nodes: map[flowKey]FlowNode{}, edges: map[flowEdge]money.Money{},
 	}
 	hasActivity := false
 	for _, kind := range []FlowNodeKind{FlowIncome, FlowExpense} {
-		for _, tx := range filter.FlowRows(ctx, q.DB, q.where(string(kind), r, 0), q.unit) {
+		for _, tx := range filter.FlowRows(ctx, q.DB, q.where(string(kind), r, 0)) {
 			hasActivity = true
 			for _, row := range q.attribute(kind, tx) {
-				category := g.entity(kind, row.category)
-				account := g.entity(FlowAccount, row.account)
+				category := g.category(kind, row.category)
+				account := g.account(row.account)
 				edge := flowEdge{category, account}
 				if kind == FlowExpense {
 					edge = edge.reverse()
@@ -32,9 +31,9 @@ func (s Service) MoneyFlow(ctx context.Context, f Filter) MoneyFlowReport {
 		}
 	}
 	where := q.where("", r, 0)
-	for _, tx := range filter.TransferRows(ctx, q.DB, where, q.unit) {
+	for _, tx := range filter.TransferRows(ctx, q.DB, where, "transfer", "transfer_out", "transfer_in") {
 		hasActivity = true
-		g.transfer(flowEdge{g.entity(FlowAccount, tx.Source), g.entity(FlowAccount, tx.Target)}, tx.Amount)
+		q.addTransfer(g, tx)
 	}
 	g.breakCycles()
 	transferred := g.balance()
@@ -42,50 +41,93 @@ func (s Service) MoneyFlow(ctx context.Context, f Filter) MoneyFlowReport {
 	income, expenses := q.sum("income", r, 0), q.sum("expense", r, 0)
 	return MoneyFlowReport{
 		Nodes: nodes, Links: links, Currency: q.code(),
-		HasActivity: hasActivity || filter.HasFlowTransfers(ctx, q.DB, where),
+		HasActivity: hasActivity,
 		Totals:      FlowTotals{Income: income, Expenses: expenses, Savings: income.Sub(expenses), Transferred: transferred},
 	}
 }
 
+func (q report) addTransfer(g flowGraph, tx filter.FlowTransfer) {
+	// Cross-space transfers and transfers without exactly two nonzero local
+	// payments count as activity but cannot be drawn between local accounts.
+	if tx.Type != "transfer" || len(tx.Payments) != 2 {
+		return
+	}
+	source, target := tx.Payments[0], tx.Payments[1]
+	if source.Minor > 0 {
+		source, target = target, source
+	}
+	if source.Minor >= 0 || target.Minor <= 0 || source.Account.Service || target.Account.Service {
+		return
+	}
+	// Use the source debit less fees, not the destination credit. Round once.
+	principal := source.Base.Neg()
+	for _, fee := range tx.LinesBase {
+		principal = principal.Sub(fee)
+	}
+	if amount := money.FromDecimal(principal, q.unit); amount.IsPositive() {
+		g.transfer(flowEdge{g.account(source.Account), g.account(target.Account)}, amount)
+	}
+}
+
 type flowAttribution struct {
-	category, account filter.FlowEntity
-	amount            money.Money
+	category filter.FlowCategory
+	account  filter.FlowAccount
+	amount   money.Money
 }
 
 // attribute uses the line total, not the gross debit (which may include change).
 // Differences of rounded cumulative portions preserve each line to the minor unit.
 func (q report) attribute(kind FlowNodeKind, tx filter.FlowTransaction) []flowAttribution {
 	type share struct {
-		account    filter.FlowEntity
+		account    filter.FlowAccount
 		cumulative money.Money
 	}
 	var shares []share
 	whole := q.zero()
-	for _, p := range tx.Payments {
-		if (kind == FlowIncome && p.Amount.IsPositive()) || (kind == FlowExpense && p.Amount.IsNegative()) {
-			whole = whole.Add(p.Amount.Abs())
+	var selected int
+	var roundedToZero *filter.FlowPayment
+	for i := range tx.Payments {
+		p := &tx.Payments[i]
+		if p.Account.Service || !flowPaymentMatches(kind, p.Minor) {
+			continue
+		}
+		selected++
+		amount := money.FromDecimal(p.Base, q.unit)
+		if flowPaymentMatches(kind, amount.Minor()) {
+			whole = whole.Add(amount.Abs())
 			shares = append(shares, share{p.Account, whole})
+		} else if amount.IsZero() {
+			roundedToZero = p
 		}
 	}
-	if len(tx.Payments) == 1 && tx.Payments[0].Amount.IsZero() {
-		// The signed payment selected by FlowRows rounded to zero in the base unit.
-		shares = append(shares, share{tx.Payments[0].Account, whole})
+	if selected == 1 && roundedToZero != nil {
+		// The only matching payment rounded to zero; it still owns the line.
+		shares = append(shares, share{roundedToZero.Account, whole})
 	}
 	var out []flowAttribution
 	for _, line := range tx.Lines {
+		category := line.Category
+		if line.CategoryType == "expense" && line.Parent.ID != 0 {
+			category = line.Parent
+		}
+		total := money.FromDecimal(line.AmountBase, q.unit)
 		previous := q.zero()
 		for i, s := range shares {
-			cumulative := line.Amount
+			cumulative := total
 			if i < len(shares)-1 {
-				cumulative = q.portion(line.Amount, s.cumulative, whole)
+				cumulative = q.portion(total, s.cumulative, whole)
 			}
 			if amount := cumulative.Sub(previous); amount.IsPositive() {
-				out = append(out, flowAttribution{line.Category, s.account, amount})
+				out = append(out, flowAttribution{category, s.account, amount})
 			}
 			previous = cumulative
 		}
 	}
 	return out
+}
+
+func flowPaymentMatches(kind FlowNodeKind, minor int64) bool {
+	return (kind == FlowIncome && minor > 0) || (kind == FlowExpense && minor < 0)
 }
 
 type flowKey struct {
@@ -113,14 +155,20 @@ func compareFlowEdges(a, b flowEdge) int {
 }
 
 type flowGraph struct {
-	zero     money.Money
-	entities map[flowKey]filter.FlowEntity
-	edges    map[flowEdge]money.Money
+	zero  money.Money
+	nodes map[flowKey]FlowNode
+	edges map[flowEdge]money.Money
 }
 
-func (g flowGraph) entity(kind FlowNodeKind, entity filter.FlowEntity) flowKey {
-	k := flowKey{kind, entity.ID}
-	g.entities[k] = entity
+func (g flowGraph) category(kind FlowNodeKind, c filter.FlowCategory) flowKey {
+	k := flowKey{kind, c.ID}
+	g.nodes[k] = FlowNode{Name: c.Name, Kind: kind, Entity: FlowCategoryRef{ID: c.ID}}
+	return k
+}
+
+func (g flowGraph) account(a filter.FlowAccount) flowKey {
+	k := flowKey{FlowAccount, a.ID}
+	g.nodes[k] = FlowNode{Name: a.Name, Kind: FlowAccount, Entity: FlowAccountRef{ID: a.ID, CurrencyCode: a.CurrencyCode}}
 	return k
 }
 
@@ -253,16 +301,12 @@ func (g flowGraph) render() ([]FlowNode, []FlowLink) {
 	names := map[flowKey]string{}
 	used := map[string]bool{"__kept__": true, "__from_balance__": true}
 	for _, k := range keys {
-		entity := g.entities[k]
-		n := FlowNode{Name: entity.Name, Color: entity.Color, Kind: k.kind}
-		if entity.ID != 0 {
-			n.EntityID = &entity.ID
-		}
+		n := g.nodes[k]
 		switch k.kind {
 		case FlowKept:
-			n.Name, n.Color = "__kept__", "#3b82f6"
+			n = FlowNode{Name: "__kept__", Kind: k.kind}
 		case FlowFromBalance:
-			n.Name, n.Color = "__from_balance__", "#a16207"
+			n = FlowNode{Name: "__from_balance__", Kind: k.kind}
 		default:
 			if k.id == 0 {
 				n.Name = "__uncategorised__"
@@ -271,18 +315,6 @@ func (g flowGraph) render() ([]FlowNode, []FlowLink) {
 				n.Name += "\u200b"
 			}
 			used[n.Name] = true
-			if k.kind == FlowAccount {
-				n.CurrencyCode = entity.CurrencyCode
-			} else if n.Color == "" {
-				n.Color = "#64748b"
-				switch k.kind {
-
-				case FlowIncome:
-					n.Color = "#22c55e"
-				case FlowExpense:
-					n.Color = "#ef4444"
-				}
-			}
 		}
 		names[k] = n.Name
 		nodes = append(nodes, n)

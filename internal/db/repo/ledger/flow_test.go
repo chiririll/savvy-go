@@ -11,10 +11,7 @@ import (
 
 func TestFlowRowsGroupsMatchingLinesAndSignedPayments(t *testing.T) {
 	r := newReportFixture(t)
-	color := "#123456"
-	if err := r.repo.UpdateCategory(ctx, r.food, ledgerrepo.Category{Name: "Food", Type: "expense", Color: &color}, time.Now().UTC()); err != nil {
-		t.Fatal(err)
-	}
+
 	child, err := r.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Cafe", Type: "expense", ParentID: &r.food}, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
@@ -22,78 +19,80 @@ func TestFlowRowsGroupsMatchingLinesAndSignedPayments(t *testing.T) {
 	r.post(t, "expense", "", "2026-01-31", []pay{{r.cash, -500}, {r.yen, -300}},
 		[]line{{&child, r.jpy, 500}, {&child, r.jpy, 500}, {&r.other, r.usd, 200}}, r.trip)
 
-	base := r.usdUnit()
 	w := r.where("expense")
 	w.AccountIDs = []int64{r.yen}
 	w.CategoryID = child
 	w.CategoryIDs = []int64{child, r.food}
 	w.TagIDs = []int64{r.trip}
-	got := filter.FlowRows(ctx, r.repo.DB, w, base)
+	got := filter.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 1 || len(got[0].Lines) != 2 || len(got[0].Payments) != 2 {
 		t.Fatalf("want one transaction with two matching lines and both payments, got %+v", got)
 	}
 	for _, l := range got[0].Lines {
-		if want := (filter.FlowEntity{ID: r.food, Name: "Food", Color: color}); l.Category != want {
-			t.Errorf("category = %+v, want parent %+v", l.Category, want)
+		if l.Category != (filter.FlowCategory{ID: child, Name: "Cafe"}) ||
+			l.Parent != (filter.FlowCategory{ID: r.food, Name: "Food"}) || l.CategoryType != "expense" {
+			t.Errorf("want original category and its parent, got %+v", l)
 		}
-		wantMoney(t, "converted line", l.Amount, "3.30", base)
+		if !l.AmountBase.Equal(dec("3.30")) {
+			t.Errorf("converted line = %s, want 3.30", l.AmountBase)
+		}
 	}
 	p := got[0].Payments
 	if p[0].Account.ID != r.cash || p[1].Account.ID != r.yen {
 		t.Fatalf("payments = %+v", p)
 	}
-	wantMoney(t, "cash payment", p[0].Amount, "-5", base)
-	wantMoney(t, "yen payment", p[1].Amount, "-1.98", base)
+	if p[0].Minor != -500 || !p[0].Base.Equal(dec("-5")) || p[1].Minor != -300 || !p[1].Base.Equal(dec("-1.98")) {
+		t.Fatalf("want stored payments and converted amounts, got %+v", p)
+	}
 
-	// An account filter also matches a change payment, without returning it.
+	// An account filter matches an entire transaction, including change.
 	r.post(t, "expense", "", "2026-01-31", []pay{{r.cash, -1000}, {r.yen, 100}},
 		[]line{{&child, r.usd, 900}}, r.trip)
-	got = filter.FlowRows(ctx, r.repo.DB, w, base)
-	if len(got) != 2 || len(got[1].Payments) != 1 || got[1].Payments[0].Account.ID != r.cash {
-		t.Fatalf("want the expense debit but not its change payment, got %+v", got)
+	got = filter.FlowRows(ctx, r.repo.DB, w)
+	if len(got) != 2 || len(got[1].Payments) != 2 || got[1].Payments[0].Account.ID != r.cash || got[1].Payments[1].Minor != 100 {
+		t.Fatalf("want the debit and change payment, got %+v", got)
 	}
 
 	r.post(t, "income", "", "2026-01-31", []pay{{r.cash, 1000}, {r.yen, -100}},
 		[]line{{&r.salary, r.usd, 900}}, r.trip)
 	w.Type = "income"
 	w.CategoryID, w.CategoryIDs = 0, nil
-	got = filter.FlowRows(ctx, r.repo.DB, w, base)
-	if len(got) != 1 || len(got[0].Lines) != 1 || len(got[0].Payments) != 1 || got[0].Payments[0].Account.ID != r.cash {
-		t.Fatalf("want income and its positive payment only, got %+v", got)
+	got = filter.FlowRows(ctx, r.repo.DB, w)
+	if len(got) != 1 || len(got[0].Lines) != 1 || len(got[0].Payments) != 2 || got[0].Payments[0].Minor != 1000 {
+		t.Fatalf("want income and both payments, got %+v", got)
 	}
-	wantMoney(t, "income payment", got[0].Payments[0].Amount, "10", base)
 }
 
-func TestFlowRowsTotalsAndFeeAttribution(t *testing.T) {
+func TestFlowRowsReturnsTotalsAndFeePayments(t *testing.T) {
 	r := newReportFixture(t)
 	r.post(t, "transfer", "", "2026-01-12", []pay{{r.yen, -1000}, {r.cash, 600}}, []line{{nil, r.jpy, 100}})
 	w, base := r.where("expense"), r.usdUnit()
-	got := filter.FlowRows(ctx, r.repo.DB, w, base)
+	got := filter.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 7 {
 		t.Fatalf("want seven confirmed January transactions with expense lines, got %+v", got)
 	}
 	sum := money.Zero(base)
 	for _, tx := range got {
 		for _, l := range tx.Lines {
-			sum = sum.Add(l.Amount)
+			sum = sum.Add(money.FromDecimal(l.AmountBase, base))
 		}
 	}
 	wantMoney(t, "flow line sum", sum, "52.54", base)
 	wantMoney(t, "report total", filter.SumByType(ctx, r.repo.DB, w, base), "52.54", base)
 	uncategorisedFee := got[len(got)-1]
-	if len(uncategorisedFee.Lines) != 1 || uncategorisedFee.Lines[0].Category != (filter.FlowEntity{}) ||
-		len(uncategorisedFee.Payments) != 1 || uncategorisedFee.Payments[0].Account.ID != r.yen {
-		t.Fatalf("want an uncategorised fee on the sending account, got %+v", uncategorisedFee)
+	if len(uncategorisedFee.Lines) != 1 || uncategorisedFee.Lines[0].Category != (filter.FlowCategory{}) ||
+		len(uncategorisedFee.Payments) != 2 || uncategorisedFee.Payments[1].Account.ID != r.yen {
+		t.Fatalf("want an uncategorised fee with both payments, got %+v", uncategorisedFee)
 	}
-	wantMoney(t, "uncategorised fee", uncategorisedFee.Lines[0].Amount, "0.66", base)
+	wantMoney(t, "uncategorised fee", money.FromDecimal(uncategorisedFee.Lines[0].AmountBase, base), "0.66", base)
 
-	// A filter on the receiving account still attributes the fee to the source.
+	// Filtering by the receiving account retains the source payment.
 	w.AccountIDs, w.CategoryIDs = []int64{r.yen}, []int64{r.fees}
-	got = filter.FlowRows(ctx, r.repo.DB, w, base)
-	if len(got) != 1 || len(got[0].Lines) != 1 || len(got[0].Payments) != 1 || got[0].Payments[0].Account.ID != r.cash {
-		t.Fatalf("want the fee and debit on the sending account only, got %+v", got)
+	got = filter.FlowRows(ctx, r.repo.DB, w)
+	if len(got) != 1 || len(got[0].Lines) != 1 || len(got[0].Payments) != 2 || got[0].Payments[0].Account.ID != r.cash {
+		t.Fatalf("want the fee line and both payments, got %+v", got)
 	}
-	wantMoney(t, "fee line", got[0].Lines[0].Amount, "2", base)
+	wantMoney(t, "fee line", money.FromDecimal(got[0].Lines[0].AmountBase, base), "2", base)
 }
 
 func TestFlowRowsExcludeDebtAndSpaceMirrors(t *testing.T) {
@@ -114,13 +113,13 @@ func TestFlowRowsExcludeDebtAndSpaceMirrors(t *testing.T) {
 
 	w, base := r.where("expense"), r.usdUnit()
 	w.Start = date
-	if got := filter.FlowRows(ctx, r.repo.DB, w, base); len(got) != 0 {
+	if got := filter.FlowRows(ctx, r.repo.DB, w); len(got) != 0 {
 		t.Fatalf("want no flow rows for space mirrors or debt, got %+v", got)
 	}
 	wantMoney(t, "report expenses", filter.SumByType(ctx, r.repo.DB, w, base), "0", base)
 }
 
-func TestHasFlowTransfersIncludesUndrawnSpaceTransfers(t *testing.T) {
+func TestTransferRowsFiltersSpaceTransfers(t *testing.T) {
 	r := newReportFixture(t)
 	space, err := r.repo.InsertAccount(ctx, ledgerrepo.AccountFields{
 		Name: "Other space", Type: "space", CurrencyID: r.usd, InitialBalance: money.Zero(r.usdUnit()),
@@ -153,17 +152,15 @@ func TestHasFlowTransfersIncludesUndrawnSpaceTransfers(t *testing.T) {
 				Type: "expense", Start: tt.date, End: tt.date, CategoryID: r.food, CategoryIDs: []int64{r.other},
 				AccountIDs: []int64{tt.account}, TagIDs: []int64{tt.tag},
 			}
-			if got := filter.HasFlowTransfers(ctx, r.repo.DB, w); got != tt.want {
-				t.Errorf("HasFlowTransfers = %v, want %v", got, tt.want)
-			}
-			if got := filter.TransferRows(ctx, r.repo.DB, w, r.usdUnit()); len(got) != 0 {
-				t.Errorf("want no drawable transfers, got %+v", got)
+			got := filter.TransferRows(ctx, r.repo.DB, w, "transfer_out", "transfer_in")
+			if (len(got) == 1) != tt.want {
+				t.Errorf("TransferRows = %+v, want a match: %v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestTransferRowsUsesSourcePrincipalAndTransactionFilters(t *testing.T) {
+func TestTransferRowsFiltersAndReturnsSourceData(t *testing.T) {
 	r := newReportFixture(t)
 	space, err := r.repo.InsertAccount(ctx, ledgerrepo.AccountFields{
 		Name: "Other space", Type: "space", CurrencyID: r.jpy, InitialBalance: money.Zero(r.unit(r.jpy)),
@@ -187,23 +184,25 @@ func TestTransferRowsUsesSourcePrincipalAndTransactionFilters(t *testing.T) {
 	}
 	r.post(t, "transfer", "", "2026-01-31", []pay{{r.yen, -10200}, {r.cash, 6100}, {third, 600}}, nil, r.trip)
 
-	w, base := r.where("expense"), r.usdUnit()
+	w := r.where("expense")
 	w.CategoryID, w.CategoryIDs = r.food, []int64{r.other}
 	w.TagIDs, w.AccountIDs = []int64{r.trip}, []int64{r.cash}
-	got := filter.TransferRows(ctx, r.repo.DB, w, base)
-	if len(got) != 1 || got[0].Source.ID != r.yen || got[0].Source.Name != "Yen" || got[0].Target.ID != r.cash || got[0].Target.Name != "Cash" {
-		t.Fatalf("want one tagged local transfer from Yen to Cash, got %+v", got)
+	got := filter.TransferRows(ctx, r.repo.DB, w, "transfer")
+	if len(got) != 3 || len(got[0].Payments) != 2 || len(got[1].Payments) != 2 || len(got[2].Payments) != 3 {
+		t.Fatalf("want all three confirmed local-type rows and their payments, got %+v", got)
 	}
-	wantMoney(t, "source principal", got[0].Amount, "66", base)
-
-	// The fixture's earlier transfer has no tag and is the only transfer that day.
-	localOnly := filter.ReportWhere{Start: "2026-01-05", End: "2026-01-05", AccountIDs: []int64{r.cash}}
-	if !filter.HasFlowTransfers(ctx, r.repo.DB, localOnly) {
-		t.Error("want activity for a local transfer")
+	if payment := got[0].Payments[1]; payment.Account.ID != r.yen || payment.Minor != -10200 || !payment.Base.Equal(dec("-67.32")) {
+		t.Errorf("want Yen source payment worth -67.32, got %+v", payment)
+	}
+	if payment := got[0].Payments[0]; payment.Account.ID != r.cash || payment.Minor != 6100 {
+		t.Errorf("want Cash destination payment, got %+v", payment)
+	}
+	if lines := got[0].LinesBase; len(lines) != 2 || !lines[0].Equal(dec("0.66")) || !lines[1].Equal(dec("0.66")) {
+		t.Errorf("lines = %v, want [0.66 0.66]", lines)
 	}
 
 	w.AccountIDs = []int64{space}
-	if got := filter.TransferRows(ctx, r.repo.DB, w, base); len(got) != 0 {
-		t.Fatalf("want no transfers matching the space account, got %+v", got)
+	if got := filter.TransferRows(ctx, r.repo.DB, w, "transfer"); len(got) != 1 {
+		t.Fatalf("want the local-type row matching the space account, got %+v", got)
 	}
 }

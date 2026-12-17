@@ -2,7 +2,7 @@
 
 ## Money flow
 
-In the Money Flow diagram on **Reports → Overview**, accounts that use the same currency share a color. The chart uses the same currency palette as the **Currencies** page, across spaces and report filters. Transfers between currencies blend the colors of the source and destination accounts, while all amounts are still shown in the space’s base currency.
+In the Money Flow diagram on **Reports → Overview**, accounts that use the same currency share a color. The chart uses the same currency palette as the **Currencies** page, across spaces and report filters. Transfers between currencies blend the colors of the source and destination accounts, while all amounts are still shown in the space’s base currency. Categories use their configured colors when available.
 
 ## Spending activity
 

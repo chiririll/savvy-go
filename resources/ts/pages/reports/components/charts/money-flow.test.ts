@@ -4,11 +4,12 @@ import { currencyTone } from '@/lib/ui/currency-colors'
 import { DEFAULT_FILTERS } from '../../types'
 import { flowAccountDeltas, flowNodeColor, flowNodeLabel, flowTooltipFormatter, flowTransactionsHref } from './money-flow'
 
-const node = (name: string, kind: SankeyNode['kind'], entityId: number | null = null): SankeyNode => ({
-    name, kind, entityId, currencyCode: null, itemStyle: kind === 'account' ? null : { color: '#445566' },
-})
-const bank = node('Bank', 'account', 13)
-const cash = node('Cash', 'account', 15)
+const account = (name: string, id: number, currencyCode = 'USD') => ({ name, kind: 'account' as const, entity: { id, currencyCode } })
+const node = (name: string, kind: Exclude<SankeyNode['kind'], 'account'>, id: number | null = null): SankeyNode => (
+    kind === 'income' || kind === 'expense' ? { name, kind, entity: { id } } : { name, kind }
+)
+const bank = account('Bank', 13, 'usd')
+const cash = account('Cash', 15, 'EUR')
 const income = node('Bank\u200b', 'income', 8)
 const expense = node('Cash\u200b', 'expense', 9)
 const uncategorised = node('__uncategorised__\u200b', 'expense')
@@ -26,11 +27,14 @@ describe('money flow', () => {
         const eur = currencyTone('EUR')
         expect(usd.iconClassName).toContain('text-success')
         expect(eur.iconClassName).toContain('text-info')
-        expect(flowNodeColor({ ...bank, currencyCode: 'usd' })).toBe(usd.chartColor)
-        expect(flowNodeColor({ ...cash, currencyCode: 'EUR' })).toBe(eur.chartColor)
-        expect(flowNodeColor({ ...cash, currencyCode: 'XTS' })).toBe(currencyTone('xts').chartColor)
+        const categoryColors = new Map([[9, '#445566']])
+        expect(flowNodeColor(bank, categoryColors)).toBe(usd.chartColor)
+        expect(flowNodeColor(cash, categoryColors)).toBe(eur.chartColor)
+        expect(flowNodeColor(account('Other', 10, 'XTS'), categoryColors)).toBe(currencyTone('xts').chartColor)
         expect(usd.chartColor).not.toBe(eur.chartColor)
-        expect(flowNodeColor(expense)).toBe('#445566')
+        expect(flowNodeColor(expense, categoryColors)).toBe('#445566')
+        expect(flowNodeColor(expense, new Map())).toBe(flowNodeColor(uncategorised, categoryColors))
+        expect(flowNodeColor(kept, categoryColors)).not.toBe(flowNodeColor(fromBalance, categoryColors))
     })
     it('localizes reserved labels without changing distinct node IDs', () => {
         expect(flowNodeLabel(uncategorised, (key) => key)).toBe('reports.moneyFlow.uncategorised')
@@ -43,7 +47,7 @@ describe('money flow', () => {
         const t = (key: string) => key
         expect(flowNodeLabel({ name: '__kept__' }, t)).toBe('reports.moneyFlow.kept')
         expect(flowNodeLabel({ name: '__from_balance__' }, t)).toBe('reports.moneyFlow.fromBalance')
-        expect(flowNodeLabel(node('__kept__\u200b', 'account', 31), t)).toBe('__kept__')
+        expect(flowNodeLabel(account('__kept__\u200b', 31), t)).toBe('__kept__')
     })
 
     it('extracts account deltas from balance links, not transfer volume', () => {
@@ -95,7 +99,7 @@ describe('money flow', () => {
     })
 
     it('escapes node names and link endpoints in HTML tooltips', () => {
-        const named = node('<Card & Cash>', 'account', 31)
+        const named = account('<Card & Cash>', 31)
         const category = node('"Daily" <Food>', 'expense', 32)
         const lookup = new Map([named, category].map((entry) => [entry.name, entry]))
         const tooltip = flowTooltipFormatter(lookup, new Map(), String, (key) => key)

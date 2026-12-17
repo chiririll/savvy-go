@@ -4,7 +4,7 @@ import { expect, waitFor, within } from 'storybook/test'
 
 import type { MoneyFlowData, SankeyNode } from '@/api/reports'
 import { fail, hang, reply } from '@/test/api-mocks'
-import { currencies } from '@/test/fixtures'
+import { categories, currencies } from '@/test/fixtures'
 import { useCurrenciesStore } from '@/stores/currencies'
 import { formatCurrency } from '@/lib/utils'
 
@@ -12,21 +12,16 @@ import { DEFAULT_FILTERS } from '../../types'
 import { chartText, expectChartDrawn } from '../../story-fixtures'
 import { SankeyDiagram } from './SankeyDiagram'
 
-const colors = {
-    income: '#16a34a', expense: '#f97316',
-    kept: '#8b5cf6', fromBalance: '#64748b', 'transfer-space': '#0e7490',
-}
-const node = (name: string, kind: SankeyNode['kind'], entityId: number | null = null, code = 'USD'): SankeyNode => ({
-    name, kind, entityId,
-    currencyCode: kind === 'account' ? code : null,
-    itemStyle: kind === 'account' ? null : { color: colors[kind] },
-})
+const account = (name: string, id: number, currencyCode = 'USD') => ({ name, kind: 'account' as const, entity: { id, currencyCode } })
+const node = (name: string, kind: Exclude<SankeyNode['kind'], 'account'>, id: number | null = null): SankeyNode => (
+    kind === 'income' || kind === 'expense' ? { name, kind, entity: { id } } : { name, kind }
+)
 const link = (source: string, target: string, value: number) => ({ source, target, value })
 const flow = (currency: string): MoneyFlowData => ({
     hasActivity: true,
     nodes: [
         node('Salary', 'income', 1), node('Freelance', 'income', 2),
-        node('Card', 'account', 1), node('Cash', 'account', 2), node('Savings', 'account', 3, 'EUR'),
+        account('Card', 1), account('Cash', 2), account('Savings', 3, 'EUR'),
         node('Groceries', 'expense', 3), node('Rent', 'expense', 4), node('Cafe', 'expense', 5), node('__kept__', 'kept'),
     ],
     links: [
@@ -50,7 +45,7 @@ const meta = {
     args: { filters: DEFAULT_FILTERS },
     beforeEach: ({ msw }) => {
         useCurrenciesStore.getState().setAll(currencies)
-        msw.use(moneyFlow(flow('USD')))
+        msw.use(moneyFlow(flow('USD')), reply('get', '/categories', categories))
     },
 } satisfies Meta<typeof SankeyDiagram>
 
@@ -93,7 +88,7 @@ export const InDinar: Story = {
 
 const expenseOnly: MoneyFlowData = {
     hasActivity: true,
-    nodes: [node('__from_balance__', 'fromBalance'), node('Card', 'account', 1), node('Rent', 'expense', 4)],
+    nodes: [node('__from_balance__', 'fromBalance'), account('Card', 1), node('Rent', 'expense', 4)],
     links: [link('__from_balance__', 'Card', 800), link('Card', 'Rent', 800)],
     totals: { ...empty.totals, expenses: 800, savings: -800 },
     currency: 'USD',
@@ -129,7 +124,7 @@ export const Deficit: Story = {
 // A 500 transfer Card → Savings and 300 back are drawn as one 200 link.
 const nettedCycle: MoneyFlowData = {
     hasActivity: true,
-    nodes: [node('__from_balance__', 'fromBalance'), node('Card', 'account', 1), node('Savings', 'account', 3), node('__kept__', 'kept')],
+    nodes: [node('__from_balance__', 'fromBalance'), account('Card', 1), account('Savings', 3, 'EUR'), node('__kept__', 'kept')],
     links: [link('__from_balance__', 'Card', 200), link('Card', 'Savings', 200), link('Savings', '__kept__', 200)],
     totals: { ...empty.totals, transferred: 200 },
     currency: 'USD',
@@ -152,7 +147,7 @@ export const BalanceLabelsInRussian: Story = {
     globals: { locale: 'ru' },
     beforeEach: ({ msw }) => msw.use(reply('get', '/reports/money-flow', {
         ...nettedCycle,
-        nodes: nettedCycle.nodes.map((n) => n.entityId === null ? { ...n, kind: undefined } : n),
+        nodes: nettedCycle.nodes.map((n) => 'entity' in n ? n : { name: n.name }),
     })),
     play: async ({ canvasElement }) => {
         await expectChartDrawn(canvasElement)

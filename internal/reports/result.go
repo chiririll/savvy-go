@@ -31,12 +31,25 @@ const (
 	FlowTransferSpace FlowNodeKind = "transfer-space"
 )
 
-// FlowNode is one node of the money-flow diagram.
+// FlowNode is one node of the money-flow graph. Synthetic nodes have no entity.
 type FlowNode struct {
-	Name, Color, CurrencyCode string
-	Kind                      FlowNodeKind
-	EntityID                  *int64
+	Name   string
+	Kind   FlowNodeKind
+	Entity FlowEntity
 }
+
+type FlowEntity interface{ flowEntity() }
+
+type FlowAccountRef struct {
+	ID           int64
+	CurrencyCode string
+}
+
+// A zero ID represents uncategorised income or expenses.
+type FlowCategoryRef struct{ ID int64 }
+
+func (FlowAccountRef) flowEntity()  {}
+func (FlowCategoryRef) flowEntity() {}
 
 type FlowLink struct {
 	Source, Target string

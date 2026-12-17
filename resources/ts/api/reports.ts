@@ -15,13 +15,11 @@ export interface OverviewMetrics {
     currency: string | null
 }
 
-export interface SankeyNode {
-    name: string
-    currencyCode: string | null
-    itemStyle: { color: string } | null
-    kind: 'income' | 'account' | 'expense' | 'kept' | 'fromBalance' | 'transfer-space'
-    entityId: number | null
-}
+export type SankeyNode = { name: string } & (
+    | { kind: 'account'; entity: { id: number; currencyCode: string } }
+    | { kind: 'income' | 'expense'; entity: { id: number | null } }
+    | { kind: 'kept' | 'fromBalance' | 'transfer-space' }
+)
 
 export interface SankeyLink {
     source: string

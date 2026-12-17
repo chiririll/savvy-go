@@ -3,10 +3,12 @@ package reports
 import (
 	"maps"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 
 	"savvy-go/internal/db/filter"
+	ledgerrepo "savvy-go/internal/db/repo/ledger"
 	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
 )
@@ -34,12 +36,12 @@ func at(in ledger.TxInput, date string) ledger.TxInput {
 func TestFlowAttribution(t *testing.T) {
 	base := money.Unit{ID: 1, Decimals: 2}
 	q := report{unit: base}
-	m := func(s string) money.Money { return money.FromDecimal(dec(s), base) }
+
 	line := func(id int64, s string) filter.FlowLine {
-		return filter.FlowLine{Category: filter.FlowEntity{ID: id}, Amount: m(s)}
+		return filter.FlowLine{Category: filter.FlowCategory{ID: id}, AmountBase: dec(s)}
 	}
 	payment := func(id int64, s string) filter.FlowPayment {
-		return filter.FlowPayment{Account: filter.FlowEntity{ID: id}, Amount: m(s)}
+		return filter.FlowPayment{Account: filter.FlowAccount{ID: id}, Minor: int64(dec(s).Sign()), Base: dec(s)}
 	}
 	for _, tt := range []struct {
 		name     string
@@ -50,6 +52,8 @@ func TestFlowAttribution(t *testing.T) {
 	}{
 		{"one payment with change and uncategorised", FlowExpense, []filter.FlowLine{line(5, "25"), line(0, "10")},
 			[]filter.FlowPayment{payment(1, "-40"), payment(2, "5")}, map[[2]int64]int64{{5, 1}: 2500, {0, 1}: 1000}},
+		{"only matching payment rounds to zero", FlowExpense, []filter.FlowLine{line(5, "1")},
+			[]filter.FlowPayment{payment(1, "-0.004"), payment(2, "1")}, map[[2]int64]int64{{5, 1}: 100}},
 		{"one line several payments", FlowIncome, []filter.FlowLine{line(5, "10")},
 			[]filter.FlowPayment{payment(1, "6"), payment(2, "4")}, map[[2]int64]int64{{5, 1}: 600, {5, 2}: 400}},
 		{"several of both in base", FlowExpense, []filter.FlowLine{line(5, "1.25"), line(6, "0.75")},
@@ -115,17 +119,94 @@ func TestMoneyFlowThroughAccounts(t *testing.T) {
 		{"Card", "__kept__"}: "300", {"Cash", "__kept__"}: "250", {"Savings", "__kept__"}: "600",
 	})
 	checkFlowCurrencies(t, got.Nodes, map[string]string{"Card": "USD", "Cash": "USD", "Savings": "EUR"})
-	colors := map[string]string{}
-	for _, node := range got.Nodes {
-		colors[node.Name] = node.Color
-	}
-	if colors["Rent"] != "#ef4444" || colors["Salary"] != "#22c55e" || colors["__kept__"] != "#3b82f6" {
-		t.Errorf("non-account colors changed: %v", colors)
-	}
+
 	if !got.HasActivity || got.Totals.Income.String() != "2500" || got.Totals.Expenses.String() != "1350" ||
 		got.Totals.Savings.String() != "1150" || got.Totals.Transferred.String() != "600" {
 		t.Fatalf("wrong totals or activity: %+v", got)
 	}
+}
+
+func TestMoneyFlowCountsUndrawnTransfers(t *testing.T) {
+	for _, tc := range []struct{ name, typ string }{
+		{"cross-space", "transfer_in"},
+		{"service endpoint", "transfer"},
+		{"extra payment", "transfer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newMoneyEnv(t)
+			repo := ledgerrepo.Repo{DB: e.db}
+			id, err := repo.InsertTransaction(e.ctx, ledgerrepo.TxFields{Type: tc.typ, Date: ptrTo("2024-01-15")}, time.Now().UTC())
+			if err != nil {
+				t.Fatal(err)
+			}
+			usd := money.Unit{ID: e.usd.ID, Decimals: 2}
+			jpy := money.Unit{ID: e.jpy.ID}
+			var payments []ledgerrepo.PaymentFields
+			switch tc.name {
+			case "service endpoint":
+				space, err := (ledger.Accounts{DB: e.db}).SpaceAccount(e.ctx, e.usd.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				payments = []ledgerrepo.PaymentFields{
+					{AccountID: e.usdAcc.ID, Amount: money.FromDecimal(dec("-1"), usd)},
+					{AccountID: space, Amount: money.FromDecimal(dec("1"), usd)},
+				}
+			case "extra payment":
+				payments = []ledgerrepo.PaymentFields{
+					{AccountID: e.usdAcc.ID, Amount: money.FromDecimal(dec("-1"), usd)},
+					{AccountID: e.jpyAcc.ID, Amount: money.FromDecimal(dec("50"), jpy)},
+					{AccountID: e.btcAcc.ID, Amount: money.FromDecimal(dec("0.00001"), money.Unit{ID: e.btc.ID, Decimals: 8})},
+				}
+			}
+			if err := repo.ReplacePayments(e.ctx, id, payments); err != nil {
+				t.Fatal(err)
+			}
+			got := (Service{DB: e.db}).MoneyFlow(e.ctx, janRange)
+			if !got.HasActivity || len(got.Links) != 0 || !got.Totals.Transferred.IsZero() {
+				t.Fatalf("want activity without links or transferred amount, got %+v", got)
+			}
+		})
+	}
+}
+
+func TestMoneyFlowSubtractsTransferFeesBeforeRounding(t *testing.T) {
+	e := newMoneyEnv(t)
+	feeCurrency, err := (ledger.Currencies{DB: e.db}).Create(e.ctx, ledger.Currency{
+		Code: "EUR", Name: "Euro", Symbol: "€", Decimals: 2, Rate: dec("0.4"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := (ledger.Accounts{DB: e.db}).Create(e.ctx, ledger.AccountInput{
+		Name: "eur", Type: "cash", CurrencyID: feeCurrency.ID, IsActive: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := ledger.TxInput{
+		Type: "transfer",
+		Payments: []ledger.PaymentInput{
+			{AccountID: e.usdAcc.ID, Amount: ptrTo(dec("-0.02"))},
+			{AccountID: target.ID, Amount: ptrTo(dec("0.04"))},
+		},
+		Lines: []ledger.LineInput{
+			{CurrencyID: feeCurrency.ID, Amount: dec("0.01")},
+			{CurrencyID: feeCurrency.ID, Amount: dec("0.01")},
+		},
+	}
+	if _, err := e.txs.Create(e.ctx, at(tx, "2024-01-15")); err != nil {
+		t.Fatal(err)
+	}
+	got := (Service{DB: e.db}).MoneyFlow(e.ctx, janRange)
+	// The two $0.004 fees leave $0.012 of the source debit. Rounding the fees
+	// separately or using the $0.016 destination credit would give $0.02.
+	if got.Totals.Transferred.Minor() != 1 {
+		t.Fatalf("transferred = %s, want 0.01", got.Totals.Transferred)
+	}
+	checkFlowLinks(t, got, map[[2]string]string{
+		{"__from_balance__", "usd"}: "0.01", {"usd", "eur"}: "0.01", {"eur", "__kept__"}: "0.01",
+	})
 }
 
 func TestMoneyFlowConvertsSplitPayments(t *testing.T) {
@@ -225,11 +306,8 @@ func checkFlowCurrencies(t *testing.T, nodes []FlowNode, want map[string]string)
 	t.Helper()
 	got := map[string]string{}
 	for _, node := range nodes {
-		if node.Kind == FlowAccount {
-			got[node.Name] = node.CurrencyCode
-			if node.Color != "" {
-				t.Errorf("account %q has a backend color: %s", node.Name, node.Color)
-			}
+		if account, ok := node.Entity.(FlowAccountRef); ok {
+			got[node.Name] = account.CurrencyCode
 		}
 	}
 	if !maps.Equal(got, want) {
@@ -255,8 +333,19 @@ func checkFlowLinks(t *testing.T, flow MoneyFlowReport, want map[[2]string]strin
 			t.Errorf("duplicate node name %q", n.Name)
 		}
 		names[n.Name] = true
-		if n.Kind == FlowAccount && (n.EntityID == nil || net[n.Name] != 0) {
-			t.Errorf("invalid account node: %+v, net %d", n, net[n.Name])
+		switch n.Kind {
+		case FlowAccount:
+			if account, ok := n.Entity.(FlowAccountRef); !ok || account.ID == 0 || net[n.Name] != 0 {
+				t.Errorf("invalid account node: %+v, net %d", n, net[n.Name])
+			}
+		case FlowIncome, FlowExpense:
+			if _, ok := n.Entity.(FlowCategoryRef); !ok {
+				t.Errorf("invalid category node: %+v", n)
+			}
+		default:
+			if n.Entity != nil {
+				t.Errorf("synthetic node has an entity: %+v", n)
+			}
 		}
 	}
 	for _, l := range flow.Links {

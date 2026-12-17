@@ -47,17 +47,25 @@ func NewOverview(r reports.OverviewReport) Overview {
 	}
 }
 
-type FlowItemStyle struct {
-	Color string `json:"color"`
+type FlowNode struct {
+	Name   string               `json:"name"`
+	Kind   reports.FlowNodeKind `json:"kind"`
+	Entity flowEntity           `json:"entity,omitempty"`
 }
 
-type FlowNode struct {
-	Name         string               `json:"name"`
-	Kind         reports.FlowNodeKind `json:"kind"`
-	EntityID     *int64               `json:"entityId"`
-	CurrencyCode *string              `json:"currencyCode"`
-	ItemStyle    *FlowItemStyle       `json:"itemStyle"`
+type flowEntity interface{ flowEntity() }
+
+type flowAccountRef struct {
+	ID           int64  `json:"id"`
+	CurrencyCode string `json:"currencyCode"`
 }
+
+type flowCategoryRef struct {
+	ID *int64 `json:"id"`
+}
+
+func (flowAccountRef) flowEntity()  {}
+func (flowCategoryRef) flowEntity() {}
 
 type FlowLink struct {
 	Source string      `json:"source"`
@@ -83,9 +91,16 @@ type MoneyFlow struct {
 func NewMoneyFlow(r reports.MoneyFlowReport) MoneyFlow {
 	return MoneyFlow{
 		Nodes: Map(r.Nodes, func(n reports.FlowNode) FlowNode {
-			node := FlowNode{Name: n.Name, Kind: n.Kind, EntityID: n.EntityID, CurrencyCode: reportCurrency(n.CurrencyCode)}
-			if n.Color != "" {
-				node.ItemStyle = &FlowItemStyle{Color: n.Color}
+			node := FlowNode{Name: n.Name, Kind: n.Kind}
+			switch entity := n.Entity.(type) {
+			case reports.FlowAccountRef:
+				node.Entity = flowAccountRef{ID: entity.ID, CurrencyCode: entity.CurrencyCode}
+			case reports.FlowCategoryRef:
+				ref := flowCategoryRef{}
+				if entity.ID != 0 {
+					ref.ID = &entity.ID
+				}
+				node.Entity = ref
 			}
 			return node
 		}),

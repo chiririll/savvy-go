@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import ReactECharts from '@/components/shared/charts/ReactECharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useMoneyFlow } from '@/hooks'
+import { useCategories, useMoneyFlow } from '@/hooks'
 import { formatCurrency } from '@/lib/utils'
 import type { ReportFilters } from '../../types'
 import type { SankeyLink } from '@/api/reports'
@@ -23,17 +23,19 @@ export function SankeyDiagram({ filters }: SankeyDiagramProps) {
     const [chartRef, chartWidth] = useElementWidth<HTMLDivElement>()
     const isNarrow = isNarrowChart(chartWidth)
     const { data, isLoading, error } = useMoneyFlow(filters)
+    const { data: categories } = useCategories()
 
     const byName = useMemo(() => new Map(data?.nodes.map((node) => [node.name, node])), [data])
     const sankeyOption = useMemo(() => {
         if (!data || data.nodes.length === 0 || data.links.length === 0) return null
 
+        const categoryColors = new Map(categories?.map(({ id, color }) => [id, color]))
         const deltas = flowAccountDeltas(byName, data.links)
         const fmt = (value: number) => formatCurrency(value, data.currency)
         // Keep the graph IDs for links, and bind the displayed text to each node.
         const nodes = data.nodes.map((node) => ({
             ...node,
-            itemStyle: { color: flowNodeColor(node) },
+            itemStyle: { color: flowNodeColor(node, categoryColors) },
             label: { formatter: () => flowNodeLabel(node, t) },
         }))
 
@@ -72,7 +74,7 @@ export function SankeyDiagram({ filters }: SankeyDiagramProps) {
                 },
             ],
         }
-    }, [byName, data, t, i18n.language, theme, isNarrow])
+    }, [byName, categories, data, t, i18n.language, theme, isNarrow])
 
     const handleSankeyClick = useCallback(
         ({ data: link }: { data: Partial<SankeyLink> }) => {

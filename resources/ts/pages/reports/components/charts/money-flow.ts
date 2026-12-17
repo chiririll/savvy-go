@@ -3,16 +3,17 @@ import { serializeTransactionFilters } from '@/hooks/use-transaction-list-filter
 import { addDaysLocal, formatDateLocal } from '@/lib/format/dates'
 import { escapeHtml } from '@/lib/format/html'
 import { localizeDefaultName } from '@/lib/format/localized-name'
+import { CHART_COLORS } from '@/lib/ui/chart-theme'
 import { currencyTone } from '@/lib/ui/currency-colors'
 import type { ReportFilters } from '../../types'
 
 const displayName = (name: string) => name.replace(/\u200b+$/, '')
 
-type FlowLabelNode = Pick<SankeyNode, 'name'> & Partial<Pick<SankeyNode, 'kind' | 'entityId'>>
+type FlowLabelNode = SankeyNode | { name: string; kind?: undefined }
 
 function flowNodeKind(node?: FlowLabelNode): SankeyNode['kind'] | undefined {
     // Reserved graph IDs also identify synthetic nodes in responses without kind metadata.
-    if (node?.kind === undefined && node?.entityId == null) {
+    if (node?.kind === undefined) {
         if (node?.name === '__kept__') return 'kept'
         if (node?.name === '__from_balance__') return 'fromBalance'
     }
@@ -24,16 +25,23 @@ export function flowNodeLabel(node: FlowLabelNode, t: (key: string) => string): 
     const kind = flowNodeKind(node)
     if (kind === 'kept') return t('reports.moneyFlow.kept')
     if (kind === 'fromBalance') return t('reports.moneyFlow.fromBalance')
-    if (kind === 'income' || kind === 'expense') {
-        if (node.entityId === null && name === '__uncategorised__') return t('reports.moneyFlow.uncategorised')
+    if (node.kind === 'income' || node.kind === 'expense') {
+        if (node.entity.id === null && name === '__uncategorised__') return t('reports.moneyFlow.uncategorised')
         return localizeDefaultName(name)
     }
     return name
 }
 
-export function flowNodeColor(node: SankeyNode): string {
-    if (node.kind === 'account' && node.currencyCode) return currencyTone(node.currencyCode).chartColor
-    return node.itemStyle?.color || '#64748b'
+export function flowNodeColor(node: SankeyNode, categoryColors: ReadonlyMap<number, string | null>): string {
+    switch (node.kind) {
+        case 'account': return currencyTone(node.entity.currencyCode).chartColor
+        case 'income':
+        case 'expense':
+            return (node.entity.id === null ? null : categoryColors.get(node.entity.id)) || CHART_COLORS[node.kind]
+        case 'kept': return CHART_COLORS.balance
+        case 'fromBalance': return '#a16207'
+        default: return '#64748b'
+    }
 }
 
 type BalanceDelta = { kind: 'kept' | 'fromBalance'; value: number }
@@ -102,28 +110,26 @@ export function flowTransactionsHref(
     if (!from || !to) return null
 
     const scope = { ...flowPeriodDates(filters), tagIds: filters.tagIds, accountIds: filters.accountIds }
-    if (from.kind === 'account' && to.kind === 'account' && from.entityId !== null && to.entityId !== null) {
+    if (from.kind === 'account' && to.kind === 'account') {
         return serializeTransactionFilters('/transactions', {
-            ...scope, type: 'transfer', fromAccountId: from.entityId, toAccountId: to.entityId,
+            ...scope, type: 'transfer', fromAccountId: from.entity.id, toAccountId: to.entity.id,
         })
     }
 
-    const isIncome = from.kind === 'income' && to.kind === 'account'
-    const isSpending = from.kind === 'account' && to.kind === 'expense'
-    if (!isIncome && !isSpending) return null
+    const pair = from.kind === 'income' && to.kind === 'account' ? { category: from, account: to }
+        : from.kind === 'account' && to.kind === 'expense' ? { category: to, account: from } : null
+    if (!pair) return null
 
-    const account = isIncome ? to : from
-    const category = isIncome ? from : to
-    if (account.entityId === null) return null
-
+    const { category, account } = pair
+    const isIncome = category.kind === 'income'
     return serializeTransactionFilters('/transactions', {
         ...scope,
         reportCategoryIds: filters.categoryIds,
-        type: isIncome ? 'income' : 'expense',
-        ...(isIncome ? { toAccountId: account.entityId } : { fromAccountId: account.entityId, includeTransferFees: true }),
-        ...(category.entityId === null
+        type: category.kind,
+        ...(isIncome ? { toAccountId: account.entity.id } : { fromAccountId: account.entity.id, includeTransferFees: true }),
+        ...(category.entity.id === null
             ? { uncategorised: true }
-            : { categoryIds: [category.entityId], includeSubcategories: isSpending || null }),
+            : { categoryIds: [category.entity.id], includeSubcategories: !isIncome || null }),
     })
 }
 
