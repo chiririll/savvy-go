@@ -7,8 +7,8 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"savvy-go/internal/db/filter"
 	ledgerrepo "savvy-go/internal/db/repo/ledger"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
 	"savvy-go/internal/platform/calendar"
@@ -49,8 +49,8 @@ func (q report) code() string {
 	return q.base.Code
 }
 
-func (q report) where(typ string, r dateRange, categoryID int64) filter.ReportWhere {
-	return filter.ReportWhere{
+func (q report) where(typ string, r dateRange, categoryID int64) reportdb.ReportWhere {
+	return reportdb.ReportWhere{
 		Type: typ, Start: r.Start.Format("2006-01-02"), End: r.End.Format("2006-01-02"),
 		CategoryID: categoryID, AccountIDs: q.f.AccountIDs, CategoryIDs: q.f.CategoryIDs, TagIDs: q.f.TagIDs,
 	}
@@ -92,7 +92,7 @@ func (q report) average(total money.Money, days, per int) money.Money {
 }
 
 func (q report) sum(typ string, r dateRange, categoryID int64) money.Money {
-	return filter.SumByType(q.ctx, q.DB, q.where(typ, r, categoryID), q.unit)
+	return reportdb.SumByType(q.ctx, q.DB, q.where(typ, r, categoryID), q.unit)
 }
 
 type catTotal struct {
@@ -107,7 +107,7 @@ type catTotal struct {
 
 func (q report) byCategory(typ string, r dateRange) []catTotal {
 	out := []catTotal{}
-	for _, x := range filter.SumGroupedByCategory(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
+	for _, x := range reportdb.SumGroupedByCategory(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
 		out = append(out, catTotal{
 			ID: x.ID, Name: x.Name, Icon: coalesce(x.Icon.String, "circle"),
 			Color: coalesce(x.Color.String, "#64748b"), ParentID: x.ParentID, Total: x.Total,
@@ -123,7 +123,7 @@ type dayTotal struct {
 
 func (q report) daily(typ string, r dateRange) lookup[string, dayTotal] {
 	out := lookup[string, dayTotal]{m: map[string]dayTotal{}, none: dayTotal{Total: q.zero()}}
-	for _, x := range filter.DailyTotals(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
+	for _, x := range reportdb.DailyTotals(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
 		out.m[x.Day] = dayTotal{Total: x.Total, Count: x.Count}
 	}
 	return out
@@ -131,7 +131,7 @@ func (q report) daily(typ string, r dateRange) lookup[string, dayTotal] {
 
 func (q report) byPeriod(typ string, r dateRange, groupBy string, categoryID int64) lookup[string, money.Money] {
 	out := lookup[string, money.Money]{m: map[string]money.Money{}, none: q.zero()}
-	for _, x := range filter.GroupedByPeriod(q.ctx, q.DB, q.where(typ, r, categoryID), groupBy, q.unit) {
+	for _, x := range reportdb.GroupedByPeriod(q.ctx, q.DB, q.where(typ, r, categoryID), groupBy, q.unit) {
 		out.m[x.Key] = x.Total
 	}
 	return out
@@ -406,10 +406,10 @@ func (q report) monthlyBudget() *money.Money {
 	if !scoped && len(f.AccountIDs) > 0 {
 		return nil
 	}
-	var limits []filter.BudgetAmount
+	var limits []reportdb.BudgetAmount
 	switch {
 	case scoped:
-		limits = filter.ScopedMonthlyBudgets(q.ctx, q.DB, f.CategoryIDs, f.TagIDs)
+		limits = reportdb.ScopedMonthlyBudgets(q.ctx, q.DB, f.CategoryIDs, f.TagIDs)
 	default:
 		repo := ledgerrepo.Repo{DB: q.DB}
 		if global := repo.GlobalMonthlyBudget(q.ctx); global != nil {
@@ -421,7 +421,7 @@ func (q report) monthlyBudget() *money.Money {
 			return nil
 		}
 		for _, r := range rows {
-			limits = append(limits, filter.BudgetAmount{Amount: r.Amount, Rate: r.Rate, IsBase: r.IsBase})
+			limits = append(limits, reportdb.BudgetAmount{Amount: r.Amount, Rate: r.Rate, IsBase: r.IsBase})
 		}
 	}
 	total := decimal.Zero

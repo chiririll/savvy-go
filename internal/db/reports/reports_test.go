@@ -1,18 +1,22 @@
-package ledger_test
+package reports_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/shopspring/decimal"
 
-	"savvy-go/internal/db/filter"
+	"savvy-go/internal/db/dbtest"
 	ledgerrepo "savvy-go/internal/db/repo/ledger"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/money"
 )
 
 // A report adds up lines, so these tests post transactions whose payments and
 // lines differ on purpose: what moved is not what it was for.
+
+var ctx = context.Background()
 
 type pay struct {
 	account, minor int64
@@ -26,7 +30,7 @@ type line struct {
 
 // post stores a transaction of the given type, status and date, with the
 // payments and lines given (amounts in minor units of their own currency).
-func (f *fixture) post(t *testing.T, typ, status, date string, pays []pay, lines []line, tags ...int64) int64 {
+func (f *reportFixture) post(t *testing.T, typ, status, date string, pays []pay, lines []line, tags ...int64) int64 {
 	t.Helper()
 	d := date
 	id, err := f.repo.InsertTransaction(ctx, ledgerrepo.TxFields{Type: typ, Status: status, Date: &d}, time.Now().UTC())
@@ -70,20 +74,41 @@ func (f *fixture) post(t *testing.T, typ, status, date string, pays []pay, lines
 // and three that must not count: a pending expense, a skipped one, and one in
 // February.
 type reportFixture struct {
-	*fixture
+	repo                      ledgerrepo.Repo
+	usd, jpy, cash, yen, food int64
 	other, fees, salary, trip int64
 }
 
 func newReportFixture(t *testing.T) *reportFixture {
 	t.Helper()
-	f := newFixture(t)
+	r := &reportFixture{repo: ledgerrepo.Repo{DB: dbtest.Space(t)}}
 	now := time.Now().UTC()
-	r := &reportFixture{fixture: f}
-	r.other, _ = f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Other", Type: "expense"}, now)
-	r.fees, _ = f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Fees", Type: "expense"}, now)
-	r.salary, _ = f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Salary", Type: "income"}, now)
-	r.trip, _ = f.repo.InsertTag(ctx, "trip", now)
-	debt := f.debt(t, "Ann", "owed_to_me", 10000)
+	must := func(id int64, err error) int64 {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	r.usd = must(r.repo.InsertCurrency(ctx, ledgerrepo.Currency{
+		Code: "USD", Name: "Dollar", Symbol: "$", Decimals: 2, IsBase: true, Rate: dec("1"),
+	}, now))
+	r.jpy = must(r.repo.InsertCurrency(ctx, ledgerrepo.Currency{
+		Code: "JPY", Name: "Yen", Symbol: "¥", Rate: dec("0.0066"),
+	}, now))
+	r.cash = must(r.repo.InsertAccount(ctx, ledgerrepo.AccountFields{
+		Name: "Cash", Type: "cash", CurrencyID: r.usd, InitialBalance: money.New(10000, r.usdUnit()), IsActive: true,
+	}, now))
+	r.yen = must(r.repo.InsertAccount(ctx, ledgerrepo.AccountFields{
+		Name: "Yen", Type: "cash", CurrencyID: r.jpy, InitialBalance: money.Zero(r.unit(r.jpy)), IsActive: true,
+	}, now))
+	r.food = must(r.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Food", Type: "expense"}, now))
+	r.other = must(r.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Other", Type: "expense"}, now))
+	r.fees = must(r.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Fees", Type: "expense"}, now))
+	r.salary = must(r.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Salary", Type: "income"}, now))
+	r.trip = must(r.repo.InsertTag(ctx, "trip", now))
+	debt := r.debt(t, "Ann", "owed_to_me", 10000)
+	f := r
 
 	food, other, fees, salary := &f.food, &r.other, &r.fees, &r.salary
 	f.post(t, "expense", "", "2026-01-02", []pay{{f.cash, -1000}}, []line{{food, f.usd, 1000}}, r.trip)
@@ -105,10 +130,33 @@ func newReportFixture(t *testing.T) *reportFixture {
 
 func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 
-func (f *fixture) usdUnit() money.Unit { return money.Unit{ID: f.usd, Decimals: 2} }
+func (r *reportFixture) usdUnit() money.Unit { return money.Unit{ID: r.usd, Decimals: 2} }
 
-func (r *reportFixture) where(typ string) filter.ReportWhere {
-	return filter.ReportWhere{Type: typ, Start: "2026-01-01", End: "2026-01-31"}
+func (r *reportFixture) unit(id int64) money.Unit {
+	if id == r.usd {
+		return r.usdUnit()
+	}
+	return money.Unit{ID: id}
+}
+
+func (r *reportFixture) debt(t *testing.T, name, direction string, principal int64) int64 {
+	t.Helper()
+	id, err := r.repo.InsertAccount(ctx, ledgerrepo.AccountFields{
+		Name: name, Type: "debt", CurrencyID: r.usd, IsActive: true,
+	}, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.repo.InsertDebt(ctx, id, ledgerrepo.DebtFields{
+		Direction: direction, Principal: money.New(principal, r.usdUnit()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (r *reportFixture) where(typ string) reportdb.ReportWhere {
+	return reportdb.ReportWhere{Type: typ, Start: "2026-01-01", End: "2026-01-31"}
 }
 
 func wantMoney(t *testing.T, what string, got money.Money, want string, unit money.Unit) {
@@ -124,27 +172,27 @@ func TestReportTotalsAreTheSumOfLines(t *testing.T) {
 
 	// Lines of every expense, a transfer's fee included, and the uncategorised
 	// one; neither the change nor the debt are in it.
-	wantMoney(t, "expenses", filter.SumByType(ctx, r.repo.DB, r.where("expense"), base), "51.88", base)
-	wantMoney(t, "income", filter.SumByType(ctx, r.repo.DB, r.where("income"), base), "1000", base)
+	wantMoney(t, "expenses", reportdb.SumByType(ctx, r.repo.DB, r.where("expense"), base), "51.88", base)
+	wantMoney(t, "income", reportdb.SumByType(ctx, r.repo.DB, r.where("income"), base), "1000", base)
 
 	w := r.where("expense")
 	w.CategoryIDs = []int64{r.food}
-	wantMoney(t, "food", filter.SumByType(ctx, r.repo.DB, w, base), "23.58", base)
+	wantMoney(t, "food", reportdb.SumByType(ctx, r.repo.DB, w, base), "23.58", base)
 
 	w = r.where("expense")
 	w.TagIDs = []int64{r.trip}
-	wantMoney(t, "trip", filter.SumByType(ctx, r.repo.DB, w, base), "19.90", base)
+	wantMoney(t, "trip", reportdb.SumByType(ctx, r.repo.DB, w, base), "19.90", base)
 
 	// A transaction is in the report of an account when one of its payments is.
 	w = r.where("expense")
 	w.AccountIDs = []int64{r.yen}
-	wantMoney(t, "paid from yen", filter.SumByType(ctx, r.repo.DB, w, base), "18.88", base)
+	wantMoney(t, "paid from yen", reportdb.SumByType(ctx, r.repo.DB, w, base), "18.88", base)
 }
 
 func TestReportGroupsByCategoryLargestFirst(t *testing.T) {
 	r := newReportFixture(t)
 	base := r.usdUnit()
-	got := filter.SumGroupedByCategory(ctx, r.repo.DB, r.where("expense"), base)
+	got := reportdb.SumGroupedByCategory(ctx, r.repo.DB, r.where("expense"), base)
 	want := []struct {
 		id    int64
 		total string
@@ -162,9 +210,9 @@ func TestReportGroupsByCategoryLargestFirst(t *testing.T) {
 	}
 	// The categories and the uncategorised 3.00 make up the whole.
 	wantMoney(t, "categories + uncategorised", sum.Add(money.FromDecimal(dec("3"), base)),
-		filter.SumByType(ctx, r.repo.DB, r.where("expense"), base).Decimal().String(), base)
+		reportdb.SumByType(ctx, r.repo.DB, r.where("expense"), base).Decimal().String(), base)
 
-	income := filter.SumGroupedByCategory(ctx, r.repo.DB, r.where("income"), base)
+	income := reportdb.SumGroupedByCategory(ctx, r.repo.DB, r.where("income"), base)
 	if len(income) != 1 || income[0].ID != r.salary {
 		t.Fatalf("income categories = %+v", income)
 	}
@@ -173,7 +221,7 @@ func TestReportGroupsByCategoryLargestFirst(t *testing.T) {
 func TestReportCountsATransactionOncePerDay(t *testing.T) {
 	r := newReportFixture(t)
 	base := r.usdUnit()
-	days := filter.DailyTotals(ctx, r.repo.DB, r.where("expense"), base)
+	days := reportdb.DailyTotals(ctx, r.repo.DB, r.where("expense"), base)
 	want := map[string]struct {
 		total string
 		count int
@@ -204,14 +252,14 @@ func TestReportCountsATransactionOncePerDay(t *testing.T) {
 func TestReportGroupsByPeriod(t *testing.T) {
 	r := newReportFixture(t)
 	base := r.usdUnit()
-	got := filter.GroupedByPeriod(ctx, r.repo.DB, r.where("expense"), "month", base)
+	got := reportdb.GroupedByPeriod(ctx, r.repo.DB, r.where("expense"), "month", base)
 	if len(got) != 1 || got[0].Key != "2026-01-01" {
 		t.Fatalf("months = %+v", got)
 	}
 	wantMoney(t, "January", got[0].Total, "51.88", base)
 
 	// 2026-01-04 is a Sunday: the week of the 4th holds the 4th to the 8th.
-	weeks := filter.GroupedByPeriod(ctx, r.repo.DB, r.where("expense"), "week", base)
+	weeks := reportdb.GroupedByPeriod(ctx, r.repo.DB, r.where("expense"), "week", base)
 	byWeek := map[string]money.Money{}
 	for _, w := range weeks {
 		byWeek[w.Key] = w.Total
@@ -226,7 +274,7 @@ func TestReportGroupsByPeriod(t *testing.T) {
 func TestTopTransactionsAreRankedByTheirLines(t *testing.T) {
 	r := newReportFixture(t)
 	base := r.usdUnit()
-	top := filter.TopTransactions(ctx, r.repo.DB, r.where("expense"), 3, base)
+	top := reportdb.TopTransactions(ctx, r.repo.DB, r.where("expense"), 3, base)
 	if len(top) != 3 {
 		t.Fatalf("top = %+v", top)
 	}
@@ -246,7 +294,7 @@ func TestTopTransactionsAreRankedByTheirLines(t *testing.T) {
 			t.Errorf("top[%d] counts = %d categories, %d accounts; want at least one of each", i, x.CatCount, x.AccCount)
 		}
 	}
-	if more := filter.TopTransactions(ctx, r.repo.DB, r.where("income"), 5, base); len(more) != 1 || more[0].AccID != r.cash {
+	if more := reportdb.TopTransactions(ctx, r.repo.DB, r.where("income"), 5, base); len(more) != 1 || more[0].AccID != r.cash {
 		t.Errorf("income top = %+v", more)
 	}
 }
@@ -256,7 +304,7 @@ func TestBudgetSpentSumsLinesInBudgetCurrency(t *testing.T) {
 	usd, jpy := r.usdUnit(), r.unit(r.jpy)
 	spent := func(cats, tags []int64, in money.Unit, rate string) money.Money {
 		t.Helper()
-		got, err := filter.BudgetSpent(ctx, r.repo.DB, "2026-01-01", "2026-01-31", cats, tags, in, dec(rate))
+		got, err := reportdb.BudgetSpent(ctx, r.repo.DB, "2026-01-01", "2026-01-31", cats, tags, in, dec(rate))
 		if err != nil {
 			t.Fatal(err)
 		}

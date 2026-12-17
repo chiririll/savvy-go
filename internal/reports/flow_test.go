@@ -7,8 +7,8 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"savvy-go/internal/db/filter"
 	ledgerrepo "savvy-go/internal/db/repo/ledger"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
 )
@@ -37,33 +37,33 @@ func TestFlowAttribution(t *testing.T) {
 	base := money.Unit{ID: 1, Decimals: 2}
 	q := report{unit: base}
 
-	line := func(id int64, s string) filter.FlowLine {
-		return filter.FlowLine{Category: filter.FlowCategory{ID: id}, AmountBase: dec(s)}
+	line := func(id int64, s string) reportdb.FlowLine {
+		return reportdb.FlowLine{Category: reportdb.FlowCategory{ID: id}, AmountBase: dec(s)}
 	}
-	payment := func(id int64, s string) filter.FlowPayment {
-		return filter.FlowPayment{Account: filter.FlowAccount{ID: id}, Minor: int64(dec(s).Sign()), Base: dec(s)}
+	payment := func(id int64, s string) reportdb.FlowPayment {
+		return reportdb.FlowPayment{Account: reportdb.FlowAccount{ID: id}, Minor: int64(dec(s).Sign()), Base: dec(s)}
 	}
 	for _, tt := range []struct {
 		name     string
 		kind     FlowNodeKind
-		lines    []filter.FlowLine
-		payments []filter.FlowPayment
+		lines    []reportdb.FlowLine
+		payments []reportdb.FlowPayment
 		want     map[[2]int64]int64
 	}{
-		{"one payment with change and uncategorised", FlowExpense, []filter.FlowLine{line(5, "25"), line(0, "10")},
-			[]filter.FlowPayment{payment(1, "-40"), payment(2, "5")}, map[[2]int64]int64{{5, 1}: 2500, {0, 1}: 1000}},
-		{"only matching payment rounds to zero", FlowExpense, []filter.FlowLine{line(5, "1")},
-			[]filter.FlowPayment{payment(1, "-0.004"), payment(2, "1")}, map[[2]int64]int64{{5, 1}: 100}},
-		{"one line several payments", FlowIncome, []filter.FlowLine{line(5, "10")},
-			[]filter.FlowPayment{payment(1, "6"), payment(2, "4")}, map[[2]int64]int64{{5, 1}: 600, {5, 2}: 400}},
-		{"several of both in base", FlowExpense, []filter.FlowLine{line(5, "1.25"), line(6, "0.75")},
-			[]filter.FlowPayment{payment(1, "-0.50"), payment(2, "-1.50")}, map[[2]int64]int64{{5, 1}: 31, {5, 2}: 94, {6, 1}: 19, {6, 2}: 56}},
-		{"rounding conserves a line", FlowIncome, []filter.FlowLine{line(5, "0.01")},
-			[]filter.FlowPayment{payment(1, "0.01"), payment(2, "0.01"), payment(3, "0.01")}, map[[2]int64]int64{{5, 2}: 1}},
+		{"one payment with change and uncategorised", FlowExpense, []reportdb.FlowLine{line(5, "25"), line(0, "10")},
+			[]reportdb.FlowPayment{payment(1, "-40"), payment(2, "5")}, map[[2]int64]int64{{5, 1}: 2500, {0, 1}: 1000}},
+		{"only matching payment rounds to zero", FlowExpense, []reportdb.FlowLine{line(5, "1")},
+			[]reportdb.FlowPayment{payment(1, "-0.004"), payment(2, "1")}, map[[2]int64]int64{{5, 1}: 100}},
+		{"one line several payments", FlowIncome, []reportdb.FlowLine{line(5, "10")},
+			[]reportdb.FlowPayment{payment(1, "6"), payment(2, "4")}, map[[2]int64]int64{{5, 1}: 600, {5, 2}: 400}},
+		{"several of both in base", FlowExpense, []reportdb.FlowLine{line(5, "1.25"), line(6, "0.75")},
+			[]reportdb.FlowPayment{payment(1, "-0.50"), payment(2, "-1.50")}, map[[2]int64]int64{{5, 1}: 31, {5, 2}: 94, {6, 1}: 19, {6, 2}: 56}},
+		{"rounding conserves a line", FlowIncome, []reportdb.FlowLine{line(5, "0.01")},
+			[]reportdb.FlowPayment{payment(1, "0.01"), payment(2, "0.01"), payment(3, "0.01")}, map[[2]int64]int64{{5, 2}: 1}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := map[[2]int64]int64{}
-			for _, row := range q.attribute(tt.kind, filter.FlowTransaction{Lines: tt.lines, Payments: tt.payments}) {
+			for _, row := range q.attribute(tt.kind, reportdb.FlowTransaction{Lines: tt.lines, Payments: tt.payments}) {
 				got[[2]int64{row.category.ID, row.account.ID}] += row.amount.Minor()
 			}
 			if !maps.Equal(got, tt.want) {

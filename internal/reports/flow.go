@@ -5,7 +5,7 @@ import (
 	"context"
 	"slices"
 
-	"savvy-go/internal/db/filter"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/money"
 )
 
@@ -17,7 +17,7 @@ func (s Service) MoneyFlow(ctx context.Context, f Filter) MoneyFlowReport {
 	}
 	hasActivity := false
 	for _, kind := range []FlowNodeKind{FlowIncome, FlowExpense} {
-		for _, tx := range filter.FlowRows(ctx, q.DB, q.where(string(kind), r, 0)) {
+		for _, tx := range reportdb.FlowRows(ctx, q.DB, q.where(string(kind), r, 0)) {
 			hasActivity = true
 			for _, row := range q.attribute(kind, tx) {
 				category := g.category(kind, row.category)
@@ -31,7 +31,7 @@ func (s Service) MoneyFlow(ctx context.Context, f Filter) MoneyFlowReport {
 		}
 	}
 	where := q.where("", r, 0)
-	for _, tx := range filter.TransferRows(ctx, q.DB, where, "transfer", "transfer_out", "transfer_in") {
+	for _, tx := range reportdb.TransferRows(ctx, q.DB, where, "transfer", "transfer_out", "transfer_in") {
 		hasActivity = true
 		q.addTransfer(g, tx)
 	}
@@ -46,7 +46,7 @@ func (s Service) MoneyFlow(ctx context.Context, f Filter) MoneyFlowReport {
 	}
 }
 
-func (q report) addTransfer(g flowGraph, tx filter.FlowTransfer) {
+func (q report) addTransfer(g flowGraph, tx reportdb.FlowTransfer) {
 	// Cross-space transfers and transfers without exactly two nonzero local
 	// payments count as activity but cannot be drawn between local accounts.
 	if tx.Type != "transfer" || len(tx.Payments) != 2 {
@@ -70,22 +70,22 @@ func (q report) addTransfer(g flowGraph, tx filter.FlowTransfer) {
 }
 
 type flowAttribution struct {
-	category filter.FlowCategory
-	account  filter.FlowAccount
+	category reportdb.FlowCategory
+	account  reportdb.FlowAccount
 	amount   money.Money
 }
 
 // attribute uses the line total, not the gross debit (which may include change).
 // Differences of rounded cumulative portions preserve each line to the minor unit.
-func (q report) attribute(kind FlowNodeKind, tx filter.FlowTransaction) []flowAttribution {
+func (q report) attribute(kind FlowNodeKind, tx reportdb.FlowTransaction) []flowAttribution {
 	type share struct {
-		account    filter.FlowAccount
+		account    reportdb.FlowAccount
 		cumulative money.Money
 	}
 	var shares []share
 	whole := q.zero()
 	var selected int
-	var roundedToZero *filter.FlowPayment
+	var roundedToZero *reportdb.FlowPayment
 	for i := range tx.Payments {
 		p := &tx.Payments[i]
 		if p.Account.Service || !flowPaymentMatches(kind, p.Minor) {
@@ -160,13 +160,13 @@ type flowGraph struct {
 	edges map[flowEdge]money.Money
 }
 
-func (g flowGraph) category(kind FlowNodeKind, c filter.FlowCategory) flowKey {
+func (g flowGraph) category(kind FlowNodeKind, c reportdb.FlowCategory) flowKey {
 	k := flowKey{kind, c.ID}
 	g.nodes[k] = FlowNode{Name: c.Name, Kind: kind, Entity: FlowCategoryRef{ID: c.ID}}
 	return k
 }
 
-func (g flowGraph) account(a filter.FlowAccount) flowKey {
+func (g flowGraph) account(a reportdb.FlowAccount) flowKey {
 	k := flowKey{FlowAccount, a.ID}
 	g.nodes[k] = FlowNode{Name: a.Name, Kind: FlowAccount, Entity: FlowAccountRef{ID: a.ID, CurrencyCode: a.CurrencyCode}}
 	return k

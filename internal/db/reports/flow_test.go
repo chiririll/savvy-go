@@ -1,11 +1,11 @@
-package ledger_test
+package reports_test
 
 import (
 	"testing"
 	"time"
 
-	"savvy-go/internal/db/filter"
 	ledgerrepo "savvy-go/internal/db/repo/ledger"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/money"
 )
 
@@ -24,13 +24,13 @@ func TestFlowRowsGroupsMatchingLinesAndSignedPayments(t *testing.T) {
 	w.CategoryID = child
 	w.CategoryIDs = []int64{child, r.food}
 	w.TagIDs = []int64{r.trip}
-	got := filter.FlowRows(ctx, r.repo.DB, w)
+	got := reportdb.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 1 || len(got[0].Lines) != 2 || len(got[0].Payments) != 2 {
 		t.Fatalf("want one transaction with two matching lines and both payments, got %+v", got)
 	}
 	for _, l := range got[0].Lines {
-		if l.Category != (filter.FlowCategory{ID: child, Name: "Cafe"}) ||
-			l.Parent != (filter.FlowCategory{ID: r.food, Name: "Food"}) || l.CategoryType != "expense" {
+		if l.Category != (reportdb.FlowCategory{ID: child, Name: "Cafe"}) ||
+			l.Parent != (reportdb.FlowCategory{ID: r.food, Name: "Food"}) || l.CategoryType != "expense" {
 			t.Errorf("want original category and its parent, got %+v", l)
 		}
 		if !l.AmountBase.Equal(dec("3.30")) {
@@ -48,7 +48,7 @@ func TestFlowRowsGroupsMatchingLinesAndSignedPayments(t *testing.T) {
 	// An account filter matches an entire transaction, including change.
 	r.post(t, "expense", "", "2026-01-31", []pay{{r.cash, -1000}, {r.yen, 100}},
 		[]line{{&child, r.usd, 900}}, r.trip)
-	got = filter.FlowRows(ctx, r.repo.DB, w)
+	got = reportdb.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 2 || len(got[1].Payments) != 2 || got[1].Payments[0].Account.ID != r.cash || got[1].Payments[1].Minor != 100 {
 		t.Fatalf("want the debit and change payment, got %+v", got)
 	}
@@ -57,7 +57,7 @@ func TestFlowRowsGroupsMatchingLinesAndSignedPayments(t *testing.T) {
 		[]line{{&r.salary, r.usd, 900}}, r.trip)
 	w.Type = "income"
 	w.CategoryID, w.CategoryIDs = 0, nil
-	got = filter.FlowRows(ctx, r.repo.DB, w)
+	got = reportdb.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 1 || len(got[0].Lines) != 1 || len(got[0].Payments) != 2 || got[0].Payments[0].Minor != 1000 {
 		t.Fatalf("want income and both payments, got %+v", got)
 	}
@@ -67,7 +67,7 @@ func TestFlowRowsReturnsTotalsAndFeePayments(t *testing.T) {
 	r := newReportFixture(t)
 	r.post(t, "transfer", "", "2026-01-12", []pay{{r.yen, -1000}, {r.cash, 600}}, []line{{nil, r.jpy, 100}})
 	w, base := r.where("expense"), r.usdUnit()
-	got := filter.FlowRows(ctx, r.repo.DB, w)
+	got := reportdb.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 7 {
 		t.Fatalf("want seven confirmed January transactions with expense lines, got %+v", got)
 	}
@@ -78,9 +78,9 @@ func TestFlowRowsReturnsTotalsAndFeePayments(t *testing.T) {
 		}
 	}
 	wantMoney(t, "flow line sum", sum, "52.54", base)
-	wantMoney(t, "report total", filter.SumByType(ctx, r.repo.DB, w, base), "52.54", base)
+	wantMoney(t, "report total", reportdb.SumByType(ctx, r.repo.DB, w, base), "52.54", base)
 	uncategorisedFee := got[len(got)-1]
-	if len(uncategorisedFee.Lines) != 1 || uncategorisedFee.Lines[0].Category != (filter.FlowCategory{}) ||
+	if len(uncategorisedFee.Lines) != 1 || uncategorisedFee.Lines[0].Category != (reportdb.FlowCategory{}) ||
 		len(uncategorisedFee.Payments) != 2 || uncategorisedFee.Payments[1].Account.ID != r.yen {
 		t.Fatalf("want an uncategorised fee with both payments, got %+v", uncategorisedFee)
 	}
@@ -88,7 +88,7 @@ func TestFlowRowsReturnsTotalsAndFeePayments(t *testing.T) {
 
 	// Filtering by the receiving account retains the source payment.
 	w.AccountIDs, w.CategoryIDs = []int64{r.yen}, []int64{r.fees}
-	got = filter.FlowRows(ctx, r.repo.DB, w)
+	got = reportdb.FlowRows(ctx, r.repo.DB, w)
 	if len(got) != 1 || len(got[0].Lines) != 1 || len(got[0].Payments) != 2 || got[0].Payments[0].Account.ID != r.cash {
 		t.Fatalf("want the fee line and both payments, got %+v", got)
 	}
@@ -113,10 +113,10 @@ func TestFlowRowsExcludeDebtAndSpaceMirrors(t *testing.T) {
 
 	w, base := r.where("expense"), r.usdUnit()
 	w.Start = date
-	if got := filter.FlowRows(ctx, r.repo.DB, w); len(got) != 0 {
+	if got := reportdb.FlowRows(ctx, r.repo.DB, w); len(got) != 0 {
 		t.Fatalf("want no flow rows for space mirrors or debt, got %+v", got)
 	}
-	wantMoney(t, "report expenses", filter.SumByType(ctx, r.repo.DB, w, base), "0", base)
+	wantMoney(t, "report expenses", reportdb.SumByType(ctx, r.repo.DB, w, base), "0", base)
 }
 
 func TestTransferRowsFiltersSpaceTransfers(t *testing.T) {
@@ -148,11 +148,11 @@ func TestTransferRowsFiltersSpaceTransfers(t *testing.T) {
 		{"wrong tag", "2026-02-02", r.cash, r.trip + 1, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			w := filter.ReportWhere{
+			w := reportdb.ReportWhere{
 				Type: "expense", Start: tt.date, End: tt.date, CategoryID: r.food, CategoryIDs: []int64{r.other},
 				AccountIDs: []int64{tt.account}, TagIDs: []int64{tt.tag},
 			}
-			got := filter.TransferRows(ctx, r.repo.DB, w, "transfer_out", "transfer_in")
+			got := reportdb.TransferRows(ctx, r.repo.DB, w, "transfer_out", "transfer_in")
 			if (len(got) == 1) != tt.want {
 				t.Errorf("TransferRows = %+v, want a match: %v", got, tt.want)
 			}
@@ -187,7 +187,7 @@ func TestTransferRowsFiltersAndReturnsSourceData(t *testing.T) {
 	w := r.where("expense")
 	w.CategoryID, w.CategoryIDs = r.food, []int64{r.other}
 	w.TagIDs, w.AccountIDs = []int64{r.trip}, []int64{r.cash}
-	got := filter.TransferRows(ctx, r.repo.DB, w, "transfer")
+	got := reportdb.TransferRows(ctx, r.repo.DB, w, "transfer")
 	if len(got) != 3 || len(got[0].Payments) != 2 || len(got[1].Payments) != 2 || len(got[2].Payments) != 3 {
 		t.Fatalf("want all three confirmed local-type rows and their payments, got %+v", got)
 	}
@@ -202,7 +202,7 @@ func TestTransferRowsFiltersAndReturnsSourceData(t *testing.T) {
 	}
 
 	w.AccountIDs = []int64{space}
-	if got := filter.TransferRows(ctx, r.repo.DB, w, "transfer"); len(got) != 1 {
+	if got := reportdb.TransferRows(ctx, r.repo.DB, w, "transfer"); len(got) != 1 {
 		t.Fatalf("want the local-type row matching the space account, got %+v", got)
 	}
 }

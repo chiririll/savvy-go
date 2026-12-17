@@ -101,7 +101,7 @@ go run . --seed-config seed.toml
 
 One Go process serves the API, the React frontend, the scheduler and workers. Migrations run on startup.
 
-**Storage.** Server data is in `server.sqlite`; each space has its own SQLite file. Business logic holds no SQL: it uses the storage interface in `internal/store` and asks the repositories in `internal/db/repo/<area>` for rows. SQLite code stays in `internal/store/sqlite`. Operations spanning two spaces use `store.InSpaces`.
+**Storage.** Server data is in `server.sqlite`; each space has its own SQLite file. Business logic holds no SQL: it uses the storage interface in `internal/store` and asks the repositories in `internal/db/repo/<area>` for rows. Handwritten dynamic SQL lives in `internal/db/filter` for transaction filters and in `internal/db/reports` for report queries. The report calculations and responses live in `internal/reports`. The SQLite store implementation lives in `internal/store/sqlite`. Operations spanning two spaces use `store.InSpaces`.
 
 **HTTP.** `internal/httpserver` is split by role:
 

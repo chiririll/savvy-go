@@ -1,10 +1,11 @@
-package filter
+package reports
 
 import (
 	"context"
 
 	"github.com/shopspring/decimal"
 
+	"savvy-go/internal/db/filter"
 	"savvy-go/internal/store"
 )
 
@@ -128,7 +129,7 @@ func TransferRows(ctx context.Context, db store.DB, w ReportWhere, types ...stri
 	rows, err := db.QueryContext(ctx, `
 		WITH matched AS (
 			SELECT t.id, t.type FROM transactions t
-			`+where+` AND t.type IN (`+Placeholders(len(types))+`)
+			`+where+` AND t.type IN (`+filter.Placeholders(len(types))+`)
 		)
 		SELECT m.id, m.type, 0 AS row_kind, 0 AS account_id, '' AS name, '' AS code,
 			FALSE AS is_service, 0 AS amount, 0 AS decimals, '1' AS rate FROM matched m

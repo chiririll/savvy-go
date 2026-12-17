@@ -182,7 +182,7 @@ func TestGeneratePeriods(t *testing.T) {
 	}{
 		{"days", "2024-02-27", "2024-03-01", "day", []string{"2024-02-27", "2024-02-28", "2024-02-29", "2024-03-01"}},
 		{"an unknown grouping is days", "2024-01-01", "2024-01-02", "decade", []string{"2024-01-01", "2024-01-02"}},
-		// Weeks start on Sunday here, as in the SQL that groups the totals (see filter.PeriodExpr).
+		// Weeks start on Sunday here, as in the SQL that groups the totals (see reportdb.PeriodExpr).
 		{"weeks start on Sunday", "2024-01-03", "2024-01-17", "week", []string{"2023-12-31", "2024-01-07", "2024-01-14"}},
 		{
 			"a range ending on a Sunday includes that week",
