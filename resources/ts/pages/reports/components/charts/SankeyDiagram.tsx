@@ -8,7 +8,7 @@ import { useMoneyFlow } from '@/hooks'
 import { formatCurrency } from '@/lib/utils'
 import type { ReportFilters } from '../../types'
 import type { SankeyLink } from '@/api/reports'
-import { flowAccountDeltas, flowNodeLabel, flowTooltipFormatter, flowTransactionsHref } from './money-flow'
+import { flowAccountDeltas, flowNodeColor, flowNodeLabel, flowTooltipFormatter, flowTransactionsHref } from './money-flow'
 import { useChartTheme } from '@/lib/ui/chart-theme'
 import { isNarrowChart, useElementWidth } from '@/hooks/use-element-width'
 
@@ -31,7 +31,11 @@ export function SankeyDiagram({ filters }: SankeyDiagramProps) {
         const deltas = flowAccountDeltas(byName, data.links)
         const fmt = (value: number) => formatCurrency(value, data.currency)
         // Keep the graph IDs for links, and bind the displayed text to each node.
-        const nodes = data.nodes.map((node) => ({ ...node, label: { formatter: () => flowNodeLabel(node, t) } }))
+        const nodes = data.nodes.map((node) => ({
+            ...node,
+            itemStyle: { color: flowNodeColor(node) },
+            label: { formatter: () => flowNodeLabel(node, t) },
+        }))
 
         return {
             tooltip: {

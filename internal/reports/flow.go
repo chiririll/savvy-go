@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"savvy-go/internal/db/filter"
+
 	"savvy-go/internal/money"
 )
 
@@ -270,9 +271,12 @@ func (g flowGraph) render() ([]FlowNode, []FlowLink) {
 				n.Name += "\u200b"
 			}
 			used[n.Name] = true
-			if n.Color == "" {
+			if k.kind == FlowAccount {
+				n.CurrencyCode = entity.CurrencyCode
+			} else if n.Color == "" {
 				n.Color = "#64748b"
 				switch k.kind {
+
 				case FlowIncome:
 					n.Color = "#22c55e"
 				case FlowExpense:

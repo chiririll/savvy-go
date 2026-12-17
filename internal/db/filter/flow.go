@@ -10,8 +10,9 @@ import (
 )
 
 type FlowEntity struct {
-	ID          int64
-	Name, Color string
+	ID           int64
+	Name, Color  string
+	CurrencyCode string // for accounts
 }
 
 type FlowLine struct {
@@ -59,9 +60,9 @@ func FlowRows(ctx context.Context, db store.DB, w ReportWhere, base money.Unit) 
 			LEFT JOIN categories parent ON parent.id = cat.parent_id AND cat.type = 'expense'
 			`+where+`
 		), matched AS (SELECT DISTINCT tx_id FROM lines)
-		SELECT tx_id, 0 AS is_payment, seq, entity_id, name, color, amount, decimals, rate FROM lines
+		SELECT tx_id, 0 AS is_payment, seq, entity_id, name, color, '' AS currency_code, amount, decimals, rate FROM lines
 		UNION ALL
-		SELECT m.tx_id, 1, a.id, a.id, a.name, '', p.amount, c.decimals, c.rate
+		SELECT m.tx_id, 1, a.id, a.id, a.name, '', c.code, p.amount, c.decimals, c.rate
 		FROM matched m
 		JOIN payments p ON p.transaction_id = m.tx_id AND p.amount `+sign+` 0
 		JOIN accounts a ON a.id = p.account_id AND a.is_service = 0
@@ -79,7 +80,7 @@ func FlowRows(ctx context.Context, db store.DB, w ReportWhere, base money.Unit) 
 		var isPayment bool
 		var entity FlowEntity
 		var rate decimal.Decimal
-		if err := rows.Scan(&id, &isPayment, &seq, &entity.ID, &entity.Name, &entity.Color, &minor, &decimals, &rate); err != nil {
+		if err := rows.Scan(&id, &isPayment, &seq, &entity.ID, &entity.Name, &entity.Color, &entity.CurrencyCode, &minor, &decimals, &rate); err != nil {
 			return nil
 		}
 		if len(out) == 0 || prevID != id {
@@ -128,7 +129,7 @@ func HasFlowTransfers(ctx context.Context, db store.DB, w ReportWhere) bool {
 func TransferRows(ctx context.Context, db store.DB, w ReportWhere, base money.Unit) []FlowTransfer {
 	where, args := flowTransferWhere(w)
 	rows, err := db.QueryContext(ctx, `
-		SELECT t.id, src.id, src.name, dst.id, dst.name,
+		SELECT t.id, src.id, src.name, sc.code, dst.id, dst.name, dc.code,
 			sent.amount, sc.decimals, sc.rate,
 			COALESCE(fee.amount, 0), COALESCE(fc.decimals, 0), COALESCE(fc.rate, '1')
 		FROM transactions t
@@ -137,6 +138,7 @@ func TransferRows(ctx context.Context, db store.DB, w ReportWhere, base money.Un
 		JOIN accounts src ON src.id = sent.account_id AND src.is_service = 0
 		JOIN accounts dst ON dst.id = received.account_id AND dst.is_service = 0
 		JOIN currencies sc ON sc.id = src.currency_id
+		JOIN currencies dc ON dc.id = dst.currency_id
 		LEFT JOIN transaction_lines fee ON fee.transaction_id = t.id
 		LEFT JOIN currencies fc ON fc.id = fee.currency_id
 		`+where+` AND t.type = 'transfer'
@@ -162,7 +164,8 @@ func TransferRows(ctx context.Context, db store.DB, w ReportWhere, base money.Un
 		var txID, sent, sentDecimals, fee, feeDecimals int64
 		var next FlowTransfer
 		var sentRate, feeRate decimal.Decimal
-		if err := rows.Scan(&txID, &next.Source.ID, &next.Source.Name, &next.Target.ID, &next.Target.Name,
+		if err := rows.Scan(&txID, &next.Source.ID, &next.Source.Name, &next.Source.CurrencyCode,
+			&next.Target.ID, &next.Target.Name, &next.Target.CurrencyCode,
 			&sent, &sentDecimals, &sentRate, &fee, &feeDecimals, &feeRate); err != nil {
 			return nil
 		}

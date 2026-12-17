@@ -13,18 +13,20 @@ import { chartText, expectChartDrawn } from '../../story-fixtures'
 import { SankeyDiagram } from './SankeyDiagram'
 
 const colors = {
-    income: '#16a34a', account: '#3b82f6', expense: '#f97316',
+    income: '#16a34a', expense: '#f97316',
     kept: '#8b5cf6', fromBalance: '#64748b', 'transfer-space': '#0e7490',
 }
-const node = (name: string, kind: SankeyNode['kind'], entityId: number | null = null): SankeyNode => ({
-    name, kind, entityId, itemStyle: { color: colors[kind] },
+const node = (name: string, kind: SankeyNode['kind'], entityId: number | null = null, code = 'USD'): SankeyNode => ({
+    name, kind, entityId,
+    currencyCode: kind === 'account' ? code : null,
+    itemStyle: kind === 'account' ? null : { color: colors[kind] },
 })
 const link = (source: string, target: string, value: number) => ({ source, target, value })
 const flow = (currency: string): MoneyFlowData => ({
     hasActivity: true,
     nodes: [
         node('Salary', 'income', 1), node('Freelance', 'income', 2),
-        node('Card', 'account', 1), node('Cash', 'account', 2), node('Savings', 'account', 3),
+        node('Card', 'account', 1), node('Cash', 'account', 2), node('Savings', 'account', 3, 'EUR'),
         node('Groceries', 'expense', 3), node('Rent', 'expense', 4), node('Cafe', 'expense', 5), node('__kept__', 'kept'),
     ],
     links: [

@@ -17,7 +17,8 @@ export interface OverviewMetrics {
 
 export interface SankeyNode {
     name: string
-    itemStyle: { color: string }
+    currencyCode: string | null
+    itemStyle: { color: string } | null
     kind: 'income' | 'account' | 'expense' | 'kept' | 'fromBalance' | 'transfer-space'
     entityId: number | null
 }

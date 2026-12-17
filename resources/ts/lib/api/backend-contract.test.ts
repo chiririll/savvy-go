@@ -201,6 +201,8 @@ describe('money flow report', () => {
         expectTypeOf<SankeyNode['kind']>().toEqualTypeOf<(typeof kinds)[number]>()
         expectTypeOf<SankeyNode>().toExtend<{ entityId: number | null }>()
         expectTypeOf<SankeyNode['entityId']>().toEqualTypeOf<number | null>()
+        expectTypeOf<SankeyNode['currencyCode']>().toEqualTypeOf<string | null>()
+        expectTypeOf<SankeyNode['itemStyle']>().toEqualTypeOf<{ color: string } | null>()
         expectTypeOf<MoneyFlowData['totals']['transferred']>().toEqualTypeOf<number>()
     })
 })

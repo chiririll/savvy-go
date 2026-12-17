@@ -72,9 +72,9 @@ func TestFlowAttribution(t *testing.T) {
 func TestMoneyFlowThroughAccounts(t *testing.T) {
 	e := newMoneyEnv(t)
 	accounts := ledger.Accounts{DB: e.db}
-	account := func(name string) int64 {
+	account := func(name string, currencyID int64) int64 {
 		t.Helper()
-		a, err := accounts.Create(e.ctx, ledger.AccountInput{Name: name, Type: "cash", CurrencyID: e.usd.ID, IsActive: true})
+		a, err := accounts.Create(e.ctx, ledger.AccountInput{Name: name, Type: "cash", CurrencyID: currencyID, IsActive: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +89,11 @@ func TestMoneyFlowThroughAccounts(t *testing.T) {
 		}
 		return c.ID
 	}
-	card, cash, savings := account("Card"), account("Cash"), account("Savings")
+	eur, err := (ledger.Currencies{DB: e.db}).Create(e.ctx, ledger.Currency{Code: "EUR", Name: "Euro", Symbol: "€", Decimals: 2, Rate: dec("1.2")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, cash, savings := account("Card", e.usd.ID), account("Cash", e.usd.ID), account("Savings", eur.ID)
 	salary, freelance := category("Salary", "income", nil), category("Freelance", "income", nil)
 	rent, groceries, cafe := category("Rent", "expense", nil), category("Groceries", "expense", nil), category("Cafe", "expense", nil)
 	fruit := category("Fruit", "expense", &groceries)
@@ -98,7 +102,7 @@ func TestMoneyFlowThroughAccounts(t *testing.T) {
 		flowTx("expense", card, &rent, dec("800")), flowTx("expense", card, &groceries, dec("300")),
 		flowTx("expense", cash, &fruit, dec("150")), flowTx("expense", cash, &cafe, dec("100")),
 		{Type: "transfer", Payments: []ledger.PaymentInput{{AccountID: card, Amount: ptrTo(dec("-600"))},
-			{AccountID: savings, Amount: ptrTo(dec("600"))}}},
+			{AccountID: savings, Amount: ptrTo(dec("500"))}}},
 	} {
 		if _, err := e.txs.Create(e.ctx, at(tx, "2024-01-15")); err != nil {
 			t.Fatal(err)
@@ -110,6 +114,14 @@ func TestMoneyFlowThroughAccounts(t *testing.T) {
 		{"Card", "Rent"}: "800", {"Card", "Groceries"}: "300", {"Cash", "Groceries"}: "150", {"Cash", "Cafe"}: "100",
 		{"Card", "__kept__"}: "300", {"Cash", "__kept__"}: "250", {"Savings", "__kept__"}: "600",
 	})
+	checkFlowCurrencies(t, got.Nodes, map[string]string{"Card": "USD", "Cash": "USD", "Savings": "EUR"})
+	colors := map[string]string{}
+	for _, node := range got.Nodes {
+		colors[node.Name] = node.Color
+	}
+	if colors["Rent"] != "#ef4444" || colors["Salary"] != "#22c55e" || colors["__kept__"] != "#3b82f6" {
+		t.Errorf("non-account colors changed: %v", colors)
+	}
 	if !got.HasActivity || got.Totals.Income.String() != "2500" || got.Totals.Expenses.String() != "1350" ||
 		got.Totals.Savings.String() != "1150" || got.Totals.Transferred.String() != "600" {
 		t.Fatalf("wrong totals or activity: %+v", got)
@@ -143,6 +155,7 @@ func TestMoneyFlowConvertsSplitPayments(t *testing.T) {
 		{"usd", "Food"}: "1.5", {"jpy", "Food"}: "0.5",
 		{"usd", "__uncategorised__"}: "1.5", {"jpy", "__uncategorised__"}: "0.5",
 	})
+	checkFlowCurrencies(t, got.Nodes, map[string]string{"usd": "USD", "jpy": "JPY"})
 	if got.Totals.Expenses.String() != "4" || got.Currency != "USD" {
 		t.Fatalf("wrong base currency expenses: %+v", got)
 	}
@@ -205,6 +218,22 @@ func TestMoneyFlowNetsAndBreaksCycles(t *testing.T) {
 	checkFlowLinks(t, got, map[[2]string]string{{"A", "B"}: "8", {"B", "C"}: "8", {"__from_balance__", "A"}: "8", {"C", "__kept__"}: "8"})
 	if got.Totals.Transferred.String() != "16" || !got.Totals.Savings.IsZero() {
 		t.Fatalf("wrong transfer totals: %+v", got.Totals)
+	}
+}
+
+func checkFlowCurrencies(t *testing.T, nodes []FlowNode, want map[string]string) {
+	t.Helper()
+	got := map[string]string{}
+	for _, node := range nodes {
+		if node.Kind == FlowAccount {
+			got[node.Name] = node.CurrencyCode
+			if node.Color != "" {
+				t.Errorf("account %q has a backend color: %s", node.Name, node.Color)
+			}
+		}
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("account currencies = %v, want %v", got, want)
 	}
 }
 

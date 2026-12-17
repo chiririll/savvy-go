@@ -71,17 +71,23 @@ func TestMoneyFlowShape(t *testing.T) {
 	transferred := money.New(1250, money.Unit{ID: 1, Decimals: 2})
 	flow := decode(t, dto.NewMoneyFlow(reports.MoneyFlowReport{
 		Nodes: []reports.FlowNode{
-			{Name: "Cash", Kind: reports.FlowAccount, EntityID: &id, Color: "#22c55e"},
-			{Name: "__kept__", Kind: reports.FlowKept},
+			{Name: "Cash", Kind: reports.FlowAccount, EntityID: &id, CurrencyCode: "EUR"},
+			{Name: "__kept__", Kind: reports.FlowKept, Color: "#3b82f6"},
 		},
 		Totals: reports.FlowTotals{Transferred: transferred}, Currency: "USD",
 	}))
 	nodes := flow["nodes"].([]any)
 	account := nodes[0].(map[string]any)
-	if account["name"] != "Cash" || account["kind"] != "account" || account["entityId"] != 42.0 || account["itemStyle"].(map[string]any)["color"] != "#22c55e" {
+	if account["name"] != "Cash" || account["kind"] != "account" || account["entityId"] != 42.0 || account["currencyCode"] != "EUR" {
 		t.Errorf("account node = %v", account)
 	}
+	if style, present := account["itemStyle"]; !present || style != nil {
+		t.Errorf("account style = %v, want explicit null", style)
+	}
 	kept := nodes[1].(map[string]any)
+	if code, present := kept["currencyCode"]; !present || code != nil || kept["itemStyle"].(map[string]any)["color"] != "#3b82f6" {
+		t.Errorf("kept node = %v, want color and explicit null currencyCode", kept)
+	}
 	if id, present := kept["entityId"]; !present || id != nil || kept["name"] != "__kept__" || kept["kind"] != "kept" {
 		t.Errorf("kept node = %v, want explicit null entityId", kept)
 	}

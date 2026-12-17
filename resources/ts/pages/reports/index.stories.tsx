@@ -22,10 +22,10 @@ const overview = (currency: string | null, scale = 1): OverviewMetrics => ({
 const flow = (currency: string | null): MoneyFlowData => ({
     hasActivity: true,
     nodes: [
-        { name: 'Salary', kind: 'income', entityId: 1, itemStyle: { color: '#16a34a' } },
-        { name: 'Card', kind: 'account', entityId: 1, itemStyle: { color: '#3b82f6' } },
-        { name: 'Rent', kind: 'expense', entityId: 2, itemStyle: { color: '#f97316' } },
-        { name: '__kept__', kind: 'kept', entityId: null, itemStyle: { color: '#8b5cf6' } },
+        { name: 'Salary', kind: 'income', entityId: 1, currencyCode: null, itemStyle: { color: '#16a34a' } },
+        { name: 'Card', kind: 'account', entityId: 1, currencyCode: 'USD', itemStyle: null },
+        { name: 'Rent', kind: 'expense', entityId: 2, currencyCode: null, itemStyle: { color: '#f97316' } },
+        { name: '__kept__', kind: 'kept', entityId: null, currencyCode: null, itemStyle: { color: '#8b5cf6' } },
     ],
     links: [
         { source: 'Salary', target: 'Card', value: 1000 },

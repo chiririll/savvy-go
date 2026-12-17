@@ -3,6 +3,7 @@ import { serializeTransactionFilters } from '@/hooks/use-transaction-list-filter
 import { addDaysLocal, formatDateLocal } from '@/lib/format/dates'
 import { escapeHtml } from '@/lib/format/html'
 import { localizeDefaultName } from '@/lib/format/localized-name'
+import { currencyTone } from '@/lib/ui/currency-colors'
 import type { ReportFilters } from '../../types'
 
 const displayName = (name: string) => name.replace(/\u200b+$/, '')
@@ -28,6 +29,11 @@ export function flowNodeLabel(node: FlowLabelNode, t: (key: string) => string): 
         return localizeDefaultName(name)
     }
     return name
+}
+
+export function flowNodeColor(node: SankeyNode): string {
+    if (node.kind === 'account' && node.currencyCode) return currencyTone(node.currencyCode).chartColor
+    return node.itemStyle?.color || '#64748b'
 }
 
 type BalanceDelta = { kind: 'kept' | 'fromBalance'; value: number }

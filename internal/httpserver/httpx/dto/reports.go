@@ -52,10 +52,11 @@ type FlowItemStyle struct {
 }
 
 type FlowNode struct {
-	Name      string               `json:"name"`
-	Kind      reports.FlowNodeKind `json:"kind"`
-	EntityID  *int64               `json:"entityId"`
-	ItemStyle FlowItemStyle        `json:"itemStyle"`
+	Name         string               `json:"name"`
+	Kind         reports.FlowNodeKind `json:"kind"`
+	EntityID     *int64               `json:"entityId"`
+	CurrencyCode *string              `json:"currencyCode"`
+	ItemStyle    *FlowItemStyle       `json:"itemStyle"`
 }
 
 type FlowLink struct {
@@ -82,7 +83,11 @@ type MoneyFlow struct {
 func NewMoneyFlow(r reports.MoneyFlowReport) MoneyFlow {
 	return MoneyFlow{
 		Nodes: Map(r.Nodes, func(n reports.FlowNode) FlowNode {
-			return FlowNode{Name: n.Name, Kind: n.Kind, EntityID: n.EntityID, ItemStyle: FlowItemStyle{Color: n.Color}}
+			node := FlowNode{Name: n.Name, Kind: n.Kind, EntityID: n.EntityID, CurrencyCode: reportCurrency(n.CurrencyCode)}
+			if n.Color != "" {
+				node.ItemStyle = &FlowItemStyle{Color: n.Color}
+			}
+			return node
 		}),
 		Links: Map(r.Links, func(l reports.FlowLink) FlowLink {
 			return FlowLink{Source: l.Source, Target: l.Target, Value: l.Value}

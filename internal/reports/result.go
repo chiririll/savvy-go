@@ -33,9 +33,9 @@ const (
 
 // FlowNode is one node of the money-flow diagram.
 type FlowNode struct {
-	Name, Color string
-	Kind        FlowNodeKind
-	EntityID    *int64
+	Name, Color, CurrencyCode string
+	Kind                      FlowNodeKind
+	EntityID                  *int64
 }
 
 type FlowLink struct {

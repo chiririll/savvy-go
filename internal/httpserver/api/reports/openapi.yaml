@@ -37,15 +37,18 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [name, kind, entityId, itemStyle]
+                      required: [name, kind, entityId, currencyCode, itemStyle]
                       properties:
                         name: {type: string, description: Unique node name used by link endpoints.}
                         kind:
                           type: string
                           enum: [income, account, expense, kept, fromBalance, transfer-space]
                         entityId: {type: integer, format: int64, nullable: true, description: Account or category ID; null for nodes without a backing entity.}
+                        currencyCode: {type: string, nullable: true, description: Native account currency; null for non-account nodes.}
                         itemStyle:
                           type: object
+                          nullable: true
+                          description: Backend style for non-account nodes; null for accounts styled by the client.
                           required: [color]
                           properties:
                             color: {type: string}

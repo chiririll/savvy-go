@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SankeyNode } from '@/api/reports'
+import { currencyTone } from '@/lib/ui/currency-colors'
 import { DEFAULT_FILTERS } from '../../types'
-import { flowAccountDeltas, flowNodeLabel, flowTooltipFormatter, flowTransactionsHref } from './money-flow'
+import { flowAccountDeltas, flowNodeColor, flowNodeLabel, flowTooltipFormatter, flowTransactionsHref } from './money-flow'
 
 const node = (name: string, kind: SankeyNode['kind'], entityId: number | null = null): SankeyNode => ({
-    name, kind, entityId, itemStyle: { color: '#445566' },
+    name, kind, entityId, currencyCode: null, itemStyle: kind === 'account' ? null : { color: '#445566' },
 })
 const bank = node('Bank', 'account', 13)
 const cash = node('Cash', 'account', 15)
@@ -20,6 +21,17 @@ const params = (source: SankeyNode, target: SankeyNode, scope: Parameters<typeof
     Object.fromEntries(new URL(flowTransactionsHref(link(source, target), nodes, scope)!, 'http://localhost').searchParams)
 
 describe('money flow', () => {
+    it('colors accounts using the Currencies palette and preserves category colors', () => {
+        const usd = currencyTone('USD')
+        const eur = currencyTone('EUR')
+        expect(usd.iconClassName).toContain('text-success')
+        expect(eur.iconClassName).toContain('text-info')
+        expect(flowNodeColor({ ...bank, currencyCode: 'usd' })).toBe(usd.chartColor)
+        expect(flowNodeColor({ ...cash, currencyCode: 'EUR' })).toBe(eur.chartColor)
+        expect(flowNodeColor({ ...cash, currencyCode: 'XTS' })).toBe(currencyTone('xts').chartColor)
+        expect(usd.chartColor).not.toBe(eur.chartColor)
+        expect(flowNodeColor(expense)).toBe('#445566')
+    })
     it('localizes reserved labels without changing distinct node IDs', () => {
         expect(flowNodeLabel(uncategorised, (key) => key)).toBe('reports.moneyFlow.uncategorised')
         expect(flowNodeLabel(kept, (key) => key)).toBe('reports.moneyFlow.kept')

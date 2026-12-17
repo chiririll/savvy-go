@@ -1,5 +1,9 @@
 # Reports
 
+## Money flow
+
+In the Money Flow diagram on **Reports → Overview**, accounts that use the same currency share a color. The chart uses the same currency palette as the **Currencies** page, across spaces and report filters. Transfers between currencies blend the colors of the source and destination accounts, while all amounts are still shown in the space’s base currency.
+
 ## Spending activity
 
 The spending activity calendar on **Reports → Overview** shows the past year through today, starting on a Sunday so the first week is full. If the selected dates extend outside that window, the calendar expands to include them. When you choose the **Year** filter, the calendar shows January through December for that year and stops on December 31. If the selected period ends in the future, its remaining days are filled with the same gray squares as days with no expenses. No extra squares are added past the selected end date.
