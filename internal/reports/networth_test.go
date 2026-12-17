@@ -121,7 +121,7 @@ func TestPaceAccumulatesSpendingDayByDay(t *testing.T) {
 	}
 }
 
-func TestPaceComparesEachMonthWithTheFullPreviousMonth(t *testing.T) {
+func TestPaceComparesFullPreviousMonths(t *testing.T) {
 	e := newSeriesEnv(t)
 	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "8", "2023-12-31")
 	e.add(t, "expense", e.jpyAcc.ID, &e.food.ID, "500", "2024-01-02") // 5 USD, before the report range

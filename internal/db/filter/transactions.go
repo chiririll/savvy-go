@@ -64,24 +64,28 @@ func (f TxFilter) FiltersTransferFeeLines() bool {
 		(f.CategoryID > 0 || len(f.CategoryIDs) > 0 || f.Uncategorised))
 }
 
-func txWhere(f TxFilter) (string, []any) {
-	const lineQuery = `SELECT 1 FROM transaction_lines l WHERE l.transaction_id = t.id`
-	q := `WHERE 1=1`
-	var args []any
-	if f.includesTransferFees() {
-		q += ` AND (t.type = 'expense' OR (t.type = 'transfer' AND EXISTS (` + lineQuery
-		// Report categories already require the intersection below for every type.
-		if len(f.ReportCategoryIDs) == 0 {
-			if line, lineArgs := txCategoryIntersection(f); line != "" {
-				q += ` AND ` + line
-				args = append(args, lineArgs...)
-			}
+const txLineQuery = `SELECT 1 FROM transaction_lines l WHERE l.transaction_id = t.id`
+
+func txTypeWhere(f TxFilter) (string, []any) {
+	if !f.includesTransferFees() {
+		if f.Type == "" {
+			return "", nil
 		}
-		q += `)))`
-	} else if f.Type != "" {
-		q += ` AND t.type = ?`
-		args = append(args, f.Type)
+		return ` AND t.type = ?`, []any{f.Type}
 	}
+	q := ` AND (t.type = 'expense' OR (t.type = 'transfer' AND EXISTS (` + txLineQuery
+	// Report categories already require the intersection for every type in txCategoryWhere.
+	if len(f.ReportCategoryIDs) == 0 {
+		if line, args := txCategoryIntersection(f); line != "" {
+			return q + ` AND ` + line + `)))`, args
+		}
+	}
+	return q + `)))`, nil
+}
+
+func txAccountWhere(f TxFilter) (string, []any) {
+	var q string
+	var args []any
 	if f.AccountID > 0 {
 		q += ` AND EXISTS (SELECT 1 FROM payments p WHERE p.transaction_id = t.id AND p.account_id = ?)`
 		args = append(args, f.AccountID)
@@ -118,25 +122,42 @@ func txWhere(f TxFilter) (string, []any) {
 			}
 		}
 	}
-	const lineExists = ` AND EXISTS (` + lineQuery + ` AND `
+	return q, args
+}
+
+func txCategoryWhere(f TxFilter) (string, []any) {
+	const lineExists = ` AND EXISTS (` + txLineQuery + ` AND `
 	if len(f.ReportCategoryIDs) > 0 {
-		line, lineArgs := txCategoryIntersection(f)
+		line, args := txCategoryIntersection(f)
+		return lineExists + line + `)`, args
+	}
+	var q string
+	var args []any
+	if f.CategoryID > 0 {
+		q += lineExists + `l.category_id = ?)`
+		args = append(args, f.CategoryID)
+	}
+	if len(f.CategoryIDs) > 0 {
+		line, lineArgs := txCategoryLine(f)
 		q += lineExists + line + `)`
 		args = append(args, lineArgs...)
-	} else {
-		if f.CategoryID > 0 {
-			q += lineExists + `l.category_id = ?)`
-			args = append(args, f.CategoryID)
-		}
-		if len(f.CategoryIDs) > 0 {
-			line, lineArgs := txCategoryLine(f)
-			q += lineExists + line + `)`
-			args = append(args, lineArgs...)
-		}
-		if f.Uncategorised {
-			q += lineExists + `l.category_id IS NULL)`
-		}
 	}
+	if f.Uncategorised {
+		q += lineExists + `l.category_id IS NULL)`
+	}
+	return q, args
+}
+
+func txWhere(f TxFilter) (string, []any) {
+	q := `WHERE 1=1`
+	var args []any
+	add := func(clause string, values []any) {
+		q += clause
+		args = append(args, values...)
+	}
+	add(txTypeWhere(f))
+	add(txAccountWhere(f))
+	add(txCategoryWhere(f))
 	if len(f.TagIDs) > 0 {
 		q += ` AND EXISTS (SELECT 1 FROM transaction_tag tt WHERE tt.transaction_id = t.id AND tt.tag_id IN (` + Placeholders(
 			len(f.TagIDs),

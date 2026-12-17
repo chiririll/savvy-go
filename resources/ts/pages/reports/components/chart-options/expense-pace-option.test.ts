@@ -32,7 +32,7 @@ function optionsForPreviousMonth(previousMonthDailyExpenses: number[] | null, da
     return buildChartOption(data, null, theme, false)
 }
 
-it('shows a shorter previous month as a dotted line without padding and fits it on the axis', () => {
+it('fits a shorter previous month without padding its dotted line', () => {
     const previousMonth = Array.from({ length: 28 }, (_, i) => (i + 1) * 25)
     const option = optionsForPreviousMonth(previousMonth)
     const comparison = option.series.find((series) => series.lineStyle?.type === 'dotted')
@@ -42,7 +42,7 @@ it('shows a shorter previous month as a dotted line without padding and fits it 
     expect(option.tooltip.formatter([{ seriesName: comparison.name, axisValue: 28, value: 700 }])).toContain(comparison.name)
 })
 
-it('does not extend the chart past the displayed month if the comparison month is longer', () => {
+it('clips a longer comparison to the displayed month', () => {
     const previousMonth = [...Array(28).fill(50), 200, 400, 800]
     const option = optionsForPreviousMonth(previousMonth, 28)
     const comparison = option.series.find((series) => series.lineStyle?.type === 'dotted')

@@ -319,7 +319,12 @@ func TestAnnualHeatmapCalendar(t *testing.T) {
 		{"default", Filter{}, HeatmapWindow{"2023-02-26", "2024-02-29", "2024-01-31", "2024-02-29"}, "20"},
 		{"short historical period", Filter{PeriodType: "month", PeriodValue: "2023-07"}, HeatmapWindow{"2023-02-26", "2024-02-29", "2023-07-01", "2023-07-31"}, "20"},
 		{"outside rolling year", Filter{PeriodType: "month", PeriodValue: "2023-01"}, HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-01", "2023-01-31"}, "90"},
-		{"long period", Filter{PeriodType: "custom", StartDate: "2023-01-02", EndDate: "2024-02-29"}, HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-02", "2024-02-29"}, "90"},
+		{
+			name:     "long period",
+			filter:   Filter{PeriodType: "custom", StartDate: "2023-01-02", EndDate: "2024-02-29"},
+			window:   HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-02", "2024-02-29"},
+			wantPeak: "90",
+		},
 		{"past year", Filter{PeriodType: "year", PeriodValue: "2023"}, HeatmapWindow{"2023-01-01", "2023-12-31", "2023-01-01", "2023-12-31"}, "90"},
 		{"current year", Filter{PeriodType: "year", PeriodValue: "2024"}, HeatmapWindow{"2024-01-01", "2024-12-31", "2024-01-01", "2024-12-31"}, "0"},
 	} {

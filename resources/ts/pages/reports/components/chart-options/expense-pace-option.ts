@@ -75,31 +75,7 @@ export function buildChartOption(
     })
 
     if (currentDay !== null && currentDay > 0) {
-        series.push({
-            name: nameCurrent,
-            type: 'scatter',
-            // ECharts treats numeric category coordinates as zero-based indices.
-            data: [[currentDay - 1, currentActual]],
-            symbol: 'circle',
-            symbolSize: 12,
-            itemStyle: {
-                color: CHART_COLORS.expense,
-                borderColor: theme.surface,
-                borderWidth: 2,
-                shadowColor: withAlpha(CHART_COLORS.expense, 0.4),
-                shadowBlur: 8,
-            },
-            label: {
-                show: true,
-                position: 'top',
-                formatter: i18n.t('pages:reports.series.today'),
-                fontSize: 11,
-                color: CHART_COLORS.expense,
-                fontWeight: 'bold',
-                distance: 8,
-            },
-            z: 10,
-        })
+        series.push(todayMarker(nameCurrent, currentDay, currentActual, theme.surface))
     }
 
     if (hasBudget && budget) {
@@ -157,5 +133,33 @@ export function buildChartOption(
             max: maxValue,
         }),
         series,
+    }
+}
+
+function todayMarker(name: string, day: number, amount: number, surface: string) {
+    return {
+        name,
+        type: 'scatter',
+        // ECharts treats numeric category coordinates as zero-based indices.
+        data: [[day - 1, amount]],
+        symbol: 'circle',
+        symbolSize: 12,
+        itemStyle: {
+            color: CHART_COLORS.expense,
+            borderColor: surface,
+            borderWidth: 2,
+            shadowColor: withAlpha(CHART_COLORS.expense, 0.4),
+            shadowBlur: 8,
+        },
+        label: {
+            show: true,
+            position: 'top',
+            formatter: i18n.t('pages:reports.series.today'),
+            fontSize: 11,
+            color: CHART_COLORS.expense,
+            fontWeight: 'bold',
+            distance: 8,
+        },
+        z: 10,
     }
 }
