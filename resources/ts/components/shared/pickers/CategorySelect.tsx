@@ -82,7 +82,7 @@ export function CategorySelect({
             disabled={disabled}
         >
             {plain ? trigger : <FormControl>{trigger}</FormControl>}
-            <SelectContent>
+            <SelectContent aria-label={ariaLabel ?? t('selectCategory')}>
                 {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
                 {filteredCategories.map(({ category, parent }) => (
                     <SelectItem

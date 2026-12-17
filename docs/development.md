@@ -147,7 +147,7 @@ Components are tested through Storybook (`*.stories.tsx` next to the component).
 - **Two sizes.** `npm run stories` runs each story at a desktop size (1280×800, project `stories-desktop`) and a phone size (390×844, project `stories-mobile`), so a responsive break fails like a logic bug.
 - **Tags** narrow that. `tags: ['mobile-only']` skips the desktop run. `tags: ['desktop-only']` skips the phone run: put it on `meta` for a component with no responsive classes or `use-mobile` in its tree, or on a story that uses a control the phone layout lacks, like a row's "more actions" button. Tag names and projects live in `.storybook/tags.ts` and `vitest.stories.config.ts`.
 - **`play`.** A story with a `play` function also clicks, types and asserts.
-- **Accessibility.** Every story is checked with axe, and a violation fails it.
+- **Accessibility.** Every story is checked with axe, and a violation fails it. A picker’s trigger and pop-up listbox each need an accessible name; exercise the open state in a story to check the listbox.
 
 `stories` and `stories:full` run in Docker by default ([`scripts/stories/Dockerfile`](../scripts/stories/Dockerfile), the Playwright image with the sources copied in), see [Docker or local](scripts.md#docker-or-local).
 

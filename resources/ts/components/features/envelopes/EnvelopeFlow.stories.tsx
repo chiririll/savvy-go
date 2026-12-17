@@ -48,6 +48,8 @@ export const NothingCovered: Story = {
 export const OnlyClosed: Story = {
     args: { list: { envelopes: [list.envelopes[5]], accounts: [] } },
     play: async ({ canvasElement }) => {
-        await expect(canvasElement.querySelector('section')).toBeNull()
+        const canvas = within(canvasElement)
+        await expect(canvas.getByText('No open envelopes to draw.')).toBeVisible()
+        await expect(canvas.queryByRole('region', { name: 'Where the money is' })).toBeNull()
     },
 }
