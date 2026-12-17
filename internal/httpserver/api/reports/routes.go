@@ -22,6 +22,7 @@ func init() {
 }
 
 func Routes(r chi.Router) {
+	r.Get("/reports/transaction-months", reportsTransactionMonths)
 	r.Get("/reports/overview", reportsOverview)
 	r.Get("/reports/money-flow", reportsMoneyFlow)
 	r.Get("/reports/expense-pace", reportsExpensePace)

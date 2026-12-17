@@ -1,24 +1,27 @@
-import { useMemo } from 'react'
+
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { testIdSelect } from '@/lib/test-id'
 import type { ReportFilters } from '../../types'
-import { getMonthOptions, getQuarterOptions, getYearOptions } from '../../utils'
+import type { CalendarSelection } from '../../calendar-periods'
+import { intlLocale } from '@/lib/i18n/i18n'
+import { parseDateKey } from '@/lib/format/dates'
 
 interface OptionSelectProps {
     value: string
     options: { value: string; label: string }[]
     onChange: (value: string) => void
     widthClass: string
+    placeholder?: string
 }
 
-function OptionSelect({ value, options, onChange, widthClass }: OptionSelectProps) {
+function OptionSelect({ value, options, onChange, widthClass, placeholder }: OptionSelectProps) {
     const { t } = useTranslation('pages')
     return (
-        <Select value={value} onValueChange={onChange}>
+        <Select value={value} onValueChange={onChange} disabled={options.length === 0}>
             <SelectTrigger aria-label={t('reports.filters.period')} className={widthClass} {...testIdSelect('global-period-value')}>
-                <SelectValue />
+                <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
                 {options.map((opt) => (
@@ -33,44 +36,45 @@ function OptionSelect({ value, options, onChange, widthClass }: OptionSelectProp
 
 interface PeriodSelectorProps {
     filters: ReportFilters
+    calendar?: CalendarSelection
+    placeholder?: string
     onFilterChange: <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => void
 }
 
+const periodWidths = { month: 'md:w-[180px]', quarter: 'md:w-[140px]', year: 'md:w-[100px]' }
+
 // The picker that goes with the chosen period type.
-export function PeriodSelector({ filters, onFilterChange }: PeriodSelectorProps) {
-    const { t, i18n } = useTranslation('pages')
-    const monthOptions = useMemo(() => getMonthOptions(), [i18n.language])
-    const quarterOptions = useMemo(() => getQuarterOptions(), [i18n.language])
-    const yearOptions = useMemo(() => getYearOptions(), [])
+export function PeriodSelector({ filters, calendar, placeholder, onFilterChange }: PeriodSelectorProps) {
+    const { t } = useTranslation('pages')
+    if (calendar) {
+        const { period, field, options, value } = calendar
+        const monthFormat = period === 'month'
+            ? new Intl.DateTimeFormat(intlLocale(), { month: 'long', year: 'numeric' })
+            : null
+        const labels = options.map((item) => {
+            if (monthFormat) {
+                const label = monthFormat.format(parseDateKey(`${item}-01`))
+                return { value: item, label }
+            }
+            if (period === 'quarter') {
+                const [year, q] = item.split('-Q')
+                return { value: item, label: t('reports.filters.quarterLabel', { q, year }) }
+            }
+            return { value: item, label: item }
+        })
+        const widthClass = `w-full ${value ? periodWidths[period] : 'md:w-auto md:min-w-[180px]'}`
+        return (
+            <OptionSelect
+                value={value}
+                options={labels}
+                onChange={(val) => onFilterChange(field, val)}
+                widthClass={widthClass}
+                placeholder={placeholder}
+            />
+        )
+    }
 
     switch (filters.periodType) {
-        case 'month':
-            return (
-                <OptionSelect
-                    value={filters.selectedMonth}
-                    options={monthOptions}
-                    onChange={(val) => onFilterChange('selectedMonth', val)}
-                    widthClass="w-full md:w-[180px]"
-                />
-            )
-        case 'quarter':
-            return (
-                <OptionSelect
-                    value={filters.selectedQuarter}
-                    options={quarterOptions}
-                    onChange={(val) => onFilterChange('selectedQuarter', val)}
-                    widthClass="w-full md:w-[140px]"
-                />
-            )
-        case 'year':
-            return (
-                <OptionSelect
-                    value={filters.selectedYear}
-                    options={yearOptions}
-                    onChange={(val) => onFilterChange('selectedYear', val)}
-                    widthClass="w-full md:w-[100px]"
-                />
-            )
         case 'custom':
             return (
                 <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">

@@ -8,6 +8,7 @@ import { ResponsiveDialog } from '@/components/shared'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { testId } from '@/lib/test-id'
 import type { ReportFilters } from '../../types'
+import type { CalendarSelection } from '../../calendar-periods'
 import { ComparisonSelector } from './ComparisonSelector'
 import { EntityFilters } from './EntityFilters'
 import { PeriodSelector } from './PeriodSelector'
@@ -16,12 +17,14 @@ import { cn } from '@/lib/utils'
 
 interface FiltersBarProps {
     filters: ReportFilters
+    calendar?: CalendarSelection
+    periodPlaceholder?: string
     onFilterChange: <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => void
     onToggleArrayFilter: (key: 'accountIds' | 'categoryIds' | 'tagIds', id: number) => void
     onReset: () => void
 }
 
-export function FiltersBar({ filters, onFilterChange, onToggleArrayFilter, onReset }: FiltersBarProps) {
+export function FiltersBar({ filters, calendar, periodPlaceholder, onFilterChange, onToggleArrayFilter, onReset }: FiltersBarProps) {
     const { t } = useTranslation('pages')
     const isMobile = useIsMobile()
     const [sheetOpen, setSheetOpen] = useState(false)
@@ -36,7 +39,9 @@ export function FiltersBar({ filters, onFilterChange, onToggleArrayFilter, onRes
             scroll={scroll}
         />
     )
-    const periodSelector = <PeriodSelector filters={filters} onFilterChange={onFilterChange} />
+    const periodSelector = (
+        <PeriodSelector filters={filters} calendar={calendar} placeholder={periodPlaceholder} onFilterChange={onFilterChange} />
+    )
     const comparison = (
         <ComparisonSelector value={filters.compareWith} onChange={(val) => onFilterChange('compareWith', val)} />
     )

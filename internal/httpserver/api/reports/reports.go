@@ -53,6 +53,15 @@ func queryIDs(q map[string][]string, key string) []int64 {
 	return out
 }
 
+func reportsTransactionMonths(w http.ResponseWriter, r *http.Request) {
+	months, err := httpx.Scope(r).Reports.TransactionMonths(r.Context())
+	if err != nil {
+		httpx.WriteMessage(w, http.StatusInternalServerError, "Could not load report periods.")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, months)
+}
+
 func reportsOverview(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dto.NewOverview(httpx.Scope(r).Reports.Overview(r.Context(), reportFilter(r))))
 }

@@ -1,5 +1,9 @@
 # Reports
 
+## Report periods
+
+The **Month**, **Quarter**, and **Year** dropdowns list only periods with at least one dated, confirmed transaction in the current space, newest first. When the selected period is unavailable, the report uses the newest available period of that type. If the space has no confirmed transactions with dates, the dropdowns are disabled. Account, category, and tag filters change the report results, not the available periods.
+
 ## Report colors
 
 Category breakdowns, top transactions, and transaction dynamics use saved category colors when available and a neutral color otherwise. Transaction dynamics uses green for the income total and red for the expense total. The API returns `"color": null` instead of a default hex value when a category has no saved color or a dynamics series represents the total. Clients choose how to display those values.

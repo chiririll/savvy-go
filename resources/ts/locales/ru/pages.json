@@ -407,7 +407,10 @@
             "filterBy": "Фильтровать",
             "reset": "Сбросить",
             "resetFilters": "Сбросить фильтры",
-            "quarterLabel": "{{q}} кв. {{year}}"
+            "quarterLabel": "{{q}} кв. {{year}}",
+            "loadingPeriods": "Загрузка периодов…",
+            "noPeriods": "Нет подтверждённых операций",
+            "periodsUnavailable": "Периоды недоступны"
         },
         "views": {
             "donut": "Кольцо",

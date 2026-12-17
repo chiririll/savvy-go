@@ -8,6 +8,7 @@ import { accounts, categories, currencies, tags } from '@/test/fixtures'
 import { toggleIdInArray } from '@/lib/ids'
 import { useCurrenciesStore } from '@/stores/currencies'
 
+import { calendarSelection } from '../../calendar-periods'
 import { DEFAULT_FILTERS, type ReportFilters } from '../../types'
 import { FiltersBar } from './FiltersBar'
 
@@ -18,6 +19,7 @@ function Page({ initial = DEFAULT_FILTERS }: { initial?: ReportFilters }) {
         <>
             <FiltersBar
                 filters={filters}
+                calendar={calendarSelection(filters, ['2025-07', '2025-01', '2014-12'])}
                 onFilterChange={(key, value) => setFilters((f) => ({ ...f, [key]: value }))}
                 onToggleArrayFilter={(key, id) => setFilters((f) => ({ ...f, [key]: toggleIdInArray(f[key], id) }))}
                 onReset={() => setFilters((f) => ({ ...f, accountIds: [], categoryIds: [], tagIds: [] }))}
@@ -78,8 +80,7 @@ export const MonthShowsItsPicker: Story = {
     render: () => <Page initial={{ ...DEFAULT_FILTERS, periodType: 'month' }} />,
     play: async ({ canvasElement }) => {
         if (isPhone()) return
-        // A month select sits next to the badges.
-        await expect(await within(canvasElement).findAllByRole('combobox')).not.toHaveLength(0)
+        await expect(await within(canvasElement).findByRole('combobox', { name: 'Period' })).toHaveTextContent('July 2025')
     },
 }
 

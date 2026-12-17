@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
 
 import type { MoneyFlowData, NetWorthData, OverviewMetrics, TransactionsByCategoryData } from '@/api/reports'
 import { unmountedTabsA11y } from '@/test/a11y'
-import { fail, reply } from '@/test/api-mocks'
+import { fail, raw, reply } from '@/test/api-mocks'
 import { accounts, categories, currencies, tags } from '@/test/fixtures'
 import { useCurrenciesStore } from '@/stores/currencies'
 
@@ -55,6 +55,7 @@ const worth = (currency: string | null, scale = 1): NetWorthData => ({
 })
 
 const reports = (currency: string | null, scale = 1) => [
+    raw('get', '/reports/transaction-months', ['2025-07', '2025-01', '2014-12']),
     reply('get', '/reports/overview', overview(currency, scale)),
     reply('get', '/reports/money-flow', flow(currency)),
     reply('get', '/reports/expense-pace', { months: [], currency }),
@@ -130,6 +131,23 @@ export const Overview: Story = {
         await expect(await canvas.findByRole('heading', { name: 'Reports' })).toBeVisible()
         await expect(await canvas.findByText('Money flow')).toBeVisible()
         await expect(await canvas.findByText('Groceries')).toBeVisible()
+    },
+}
+
+export const PeriodsWithTransactions: Story = {
+    tags: ['desktop-only'],
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement)
+        await userEvent.click(await canvas.findByRole('button', { name: 'Month' }))
+        const picker = await canvas.findByRole('combobox', { name: 'Period' })
+        await waitFor(() => expect(picker).toHaveTextContent('July 2025'))
+        await userEvent.click(picker)
+        const options = within(await screen.findByRole('listbox'))
+        await expect(options.getAllByRole('option').map((option) => option.textContent)).toEqual([
+            'July 2025', 'January 2025', 'December 2014',
+        ])
+        await userEvent.click(options.getByRole('option', { name: 'December 2014' }))
+        await expect(picker).toHaveTextContent('December 2014')
     },
 }
 

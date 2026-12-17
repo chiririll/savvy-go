@@ -247,6 +247,8 @@ function buildParams(filters: ReportFilters): Record<string, string | string[]> 
 }
 
 export const reportsApi = {
+    getTransactionMonths: (signal: AbortSignal) =>
+        api.get<string[]>('/reports/transaction-months', { signal }),
     getOverview: (filters: ReportFilters) =>
         api.get<OverviewMetrics>('/reports/overview', { params: buildParams(filters) }),
 

@@ -1,4 +1,18 @@
 paths:
+  /spaces/{space}/reports/transaction-months:
+    parameters: [{$ref: "#/components/parameters/Space"}]
+    get:
+      tags: [Reports]
+      summary: List months with confirmed transactions
+      responses:
+        "200":
+          description: Months with dated confirmed transactions in the space, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {type: string, example: "2025-04"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
   /spaces/{space}/reports/overview:
     parameters: [{$ref: "#/components/parameters/Space"}]
     get:

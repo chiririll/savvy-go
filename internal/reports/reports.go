@@ -1,10 +1,12 @@
 package reports
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"time"
 
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/platform/calendar"
 	"savvy-go/internal/store"
 )
@@ -28,6 +30,10 @@ type dateRange struct {
 type Service struct {
 	DB  store.DB
 	Loc *time.Location
+}
+
+func (s Service) TransactionMonths(ctx context.Context) ([]string, error) {
+	return reportdb.TransactionMonths(ctx, s.DB)
 }
 
 func (s Service) loc() *time.Location {

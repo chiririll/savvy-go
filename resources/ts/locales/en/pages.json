@@ -407,7 +407,10 @@
             "filterBy": "Filter by",
             "reset": "Reset",
             "resetFilters": "Reset filters",
-            "quarterLabel": "Q{{q}} {{year}}"
+            "quarterLabel": "Q{{q}} {{year}}",
+            "loadingPeriods": "Loading periods…",
+            "noPeriods": "No confirmed transactions",
+            "periodsUnavailable": "Periods unavailable"
         },
         "views": {
             "donut": "Donut",
