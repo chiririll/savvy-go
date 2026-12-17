@@ -31,27 +31,41 @@ func toBase(minor, decimals int64, rate decimal.Decimal) decimal.Decimal {
 	return major(minor, decimals).Mul(rate)
 }
 
-// TxFilter is the HTTP/list filter for transactions. Optional fields are
-// empty when unset; IDs use 0 as unset. Domain code maps this to sqlc nargs.
+// TxFilter selects and orders transactions. Zero values leave filters unset.
 type TxFilter struct {
-	Type           string
-	AccountID      int64
-	AccountIDs     []int64
-	Currencies     []string // codes; a transfer matches when either side is one
-	CategoryID     int64
-	CategoryIDs    []int64
-	TagIDs         []int64
-	Status         string
-	ExternalID     string // the caller's own key; with ExternalSource empty, under any source
-	ExternalSource string
-	StartDate      string
-	EndDate        string
-	Dates          []string // only these days (YYYY-MM-DD)
+	Type        string
+	AccountID   int64
+	AccountIDs  []int64
+	Currencies  []string // codes; a transfer matches when either side is one
+	CategoryID  int64
+	CategoryIDs []int64
+	TagIDs      []int64
+	Status      string
+	Days        TxDays
+	External    TxExternalKey
+	Sort        TxSort
 	// Search is free text: space-separated terms, all of which must match
 	// (see searchWhere).
-	Search  string
-	SortBy  string
-	SortDir string
+	Search string
+}
+
+// TxDays filters by inclusive bounds, exact dates, or both.
+type TxDays struct {
+	Start string
+	End   string
+	Dates []string // only these days (YYYY-MM-DD)
+}
+
+// TxExternalKey finds a caller's transaction by ID, under any source if Source is empty.
+type TxExternalKey struct {
+	ID     string
+	Source string
+}
+
+// TxSort orders the list without changing which transactions match.
+type TxSort struct {
+	By  string
+	Dir string
 }
 
 func txWhere(f TxFilter) (string, []any) {
@@ -112,25 +126,25 @@ func txWhere(f TxFilter) (string, []any) {
 		q += ` AND t.status = ?`
 		args = append(args, f.Status)
 	}
-	if f.ExternalID != "" {
+	if f.External.ID != "" {
 		q += ` AND t.external_id = ?`
-		args = append(args, f.ExternalID)
-		if f.ExternalSource != "" {
+		args = append(args, f.External.ID)
+		if f.External.Source != "" {
 			q += ` AND t.external_source = ?`
-			args = append(args, f.ExternalSource)
+			args = append(args, f.External.Source)
 		}
 	}
-	if f.StartDate != "" {
+	if f.Days.Start != "" {
 		q += ` AND (t.date IS NULL OR t.date >= ?)`
-		args = append(args, f.StartDate)
+		args = append(args, f.Days.Start)
 	}
-	if f.EndDate != "" {
+	if f.Days.End != "" {
 		q += ` AND (t.date IS NULL OR t.date <= ?)`
-		args = append(args, f.EndDate)
+		args = append(args, f.Days.End)
 	}
-	if len(f.Dates) > 0 {
-		q += ` AND t.date IN (` + Placeholders(len(f.Dates)) + `)`
-		for _, d := range f.Dates {
+	if len(f.Days.Dates) > 0 {
+		q += ` AND t.date IN (` + Placeholders(len(f.Days.Dates)) + `)`
+		for _, d := range f.Days.Dates {
 			args = append(args, d)
 		}
 	}
@@ -150,12 +164,12 @@ const txSize = `(SELECT MAX(
 	WHERE p.transaction_id = t.id)`
 
 // txOrderBy maps whitelisted sort keys to SQL; request strings never reach the query.
-func txOrderBy(sortBy, sortDir string) string {
+func txOrderBy(sort TxSort) string {
 	dir := "DESC"
-	if sortDir == "asc" {
+	if sort.Dir == "asc" {
 		dir = "ASC"
 	}
-	switch sortBy {
+	switch sort.By {
 	case "amount":
 		return txSize + ` ` + dir + `, t.id ` + dir
 	case "created_at":
@@ -230,7 +244,7 @@ func ListTransactions(
 			t.created_at, t.updated_at
 		FROM transactions t
 		`+where+`
-		ORDER BY `+txOrderBy(f.SortBy, f.SortDir)+`
+		ORDER BY `+txOrderBy(f.Sort)+`
 		LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return nil, err

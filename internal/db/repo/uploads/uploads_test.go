@@ -24,8 +24,9 @@ func newRepo(t *testing.T) (uploadsrepo.Repo, int64) {
 func newUpload(user int64, id, bucket string, size int64, expires time.Time) uploadsrepo.New {
 	mime := "text/csv"
 	return uploadsrepo.New{
-		UserID: user, ID: id, Bucket: bucket, ObjectKey: bucket + "/" + id, Disk: "local", OriginalName: id + ".csv",
-		Status: "pending", MimeType: &mime, Size: &size, PartSize: 1024, ExpiresAt: expires, Now: time.Now().UTC(),
+		UserID: user, ID: id, Bucket: bucket, ObjectKey: bucket + "/" + id, Disk: "local", Status: "pending",
+		FileMetadata: uploadsrepo.FileMetadata{OriginalName: id + ".csv", MimeType: &mime, Size: &size},
+		PartSize:     1024, ExpiresAt: expires, Now: time.Now().UTC(),
 	}
 }
 
@@ -43,7 +44,8 @@ func TestUploadRoundTripKeepsOptionalFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	u, _ := r.ByID(ctx, "u1")
-	if u == nil || u.Status != "pending" || u.Size == nil || *u.Size != 5000 || u.PartSize != 1024 ||
+	if u == nil || u.Status != "pending" || u.OriginalName != "u1.csv" || u.MimeType == nil || *u.MimeType != "text/csv" ||
+		u.Size == nil || *u.Size != 5000 || u.PartSize != 1024 ||
 		u.TotalParts == nil || *u.TotalParts != 5 || u.Path != nil || u.ExpiresAt == nil || !u.ExpiresAt.Equal(expires) {
 		t.Fatalf("upload = %+v", u)
 	}

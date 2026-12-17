@@ -44,16 +44,21 @@ type Transfer struct {
 	Date        string       `json:"date"`
 	Description *string      `json:"description"`
 	Version     int64        `json:"version"`
-	Status      string       `json:"status"`
-	Review      *string      `json:"review"`
+	transferState
+	Deleted    bool            `json:"deleted"`
+	OtherSpace *SpaceName      `json:"otherSpace,omitempty"`
+	Remote     *RemoteTransfer `json:"remote,omitempty"`
+}
+
+// transferState describes the local review and verification state.
+type transferState struct {
+	Status string  `json:"status"`
+	Review *string `json:"review"`
 	// NeedsAttention: confirmed, but this space's account is gone, so there
 	// is no transaction for it.
-	NeedsAttention bool            `json:"needsAttention"`
-	Frozen         bool            `json:"frozen"`
-	Verified       bool            `json:"verified"`
-	Deleted        bool            `json:"deleted"`
-	OtherSpace     *SpaceName      `json:"otherSpace,omitempty"`
-	Remote         *RemoteTransfer `json:"remote,omitempty"`
+	NeedsAttention bool `json:"needsAttention"`
+	Frozen         bool `json:"frozen"`
+	Verified       bool `json:"verified"`
 }
 
 // NewTransfer converts v. seesOther says whether the viewer also belongs to the
@@ -62,10 +67,12 @@ func NewTransfer(v transfers.View, seesOther bool) Transfer {
 	out := Transfer{
 		UUID: v.UUID, From: newTransferSide(v.From, v.Outgoing || seesOther),
 		To:       newTransferSide(v.To, !v.Outgoing || seesOther),
-		Outgoing: v.Outgoing, Date: v.Date, Description: v.Description, Version: v.Version, Status: v.Status,
-		Review: v.Review, NeedsAttention: v.NeedsAttention,
-		Frozen: v.Frozen, Verified: v.Verified, Deleted: v.DeletedAt != nil,
-		OtherSpace: ptr(v.OtherSpace, NewSpaceName),
+		Outgoing: v.Outgoing, Date: v.Date, Description: v.Description, Version: v.Version,
+		transferState: transferState{
+			Status: v.Status, Review: v.Review, NeedsAttention: v.NeedsAttention,
+			Frozen: v.Frozen, Verified: v.Verified,
+		},
+		Deleted: v.DeletedAt != nil, OtherSpace: ptr(v.OtherSpace, NewSpaceName),
 	}
 	if r := v.Remote; r != nil {
 		out.Remote = &RemoteTransfer{

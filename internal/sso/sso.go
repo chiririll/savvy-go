@@ -38,23 +38,29 @@ func AsError(err error) *Error {
 }
 
 type IdentityProvider struct {
-	ID              int64
-	Name            string
-	Slug            string
-	Protocol        string
-	Preset          string
-	Enabled         bool
-	SortOrder       int
-	Config          map[string]any
-	Secrets         map[string]any
+	ID        int64
+	Name      string
+	Slug      string
+	Protocol  string
+	Preset    string
+	Enabled   bool
+	SortOrder int
+	Config    map[string]any
+	Secrets   map[string]any
+	LoginPolicy
+	CreatedAt *time.Time
+	UpdatedAt *time.Time
+}
+
+// LoginPolicy controls how provider claims become local identities and roles,
+// and whether sign-in can create or link a local account.
+type LoginPolicy struct {
 	ClaimMappings   map[string]any
 	RoleMapping     any
 	DefaultRole     string
 	AllowJIT        bool
 	SyncRoleOnLogin bool
 	LinkByEmail     bool
-	CreatedAt       *time.Time
-	UpdatedAt       *time.Time
 }
 
 func (p IdentityProvider) JSON(appURL string) map[string]any {
@@ -217,9 +223,11 @@ func (s Service) Create(ctx context.Context, in IdPWrite) (*IdentityProvider, er
 		Name: in.Name, Slug: in.Slug, Protocol: preset.Protocol, Preset: preset.Key,
 		Enabled: ptrDefault(in.Enabled, false), SortOrder: ptrDefault(in.SortOrder, 0),
 		Config: string(cfgJSON), Secrets: string(secJSON),
-		ClaimMappings: string(claimJSON), RoleMapping: string(roleJSON),
-		DefaultRole: role, AllowJIT: ptrDefault(in.AllowJIT, true),
-		SyncRoleOnLogin: ptrDefault(in.SyncRoleOnLogin, false), LinkByEmail: ptrDefault(in.LinkByEmail, true),
+		LoginPolicy: repo.LoginPolicy{
+			ClaimMappings: string(claimJSON), RoleMapping: string(roleJSON),
+			DefaultRole: role, AllowJIT: ptrDefault(in.AllowJIT, true),
+			SyncRoleOnLogin: ptrDefault(in.SyncRoleOnLogin, false), LinkByEmail: ptrDefault(in.LinkByEmail, true),
+		},
 	}, time.Now().UTC())
 	if err != nil {
 		return nil, err
@@ -316,9 +324,11 @@ func saveOf(p *IdentityProvider) repo.Save {
 	return repo.Save{
 		Name: p.Name, Slug: p.Slug, Protocol: p.Protocol, Preset: p.Preset,
 		Enabled: p.Enabled, SortOrder: p.SortOrder, Config: string(cfgJSON), Secrets: string(secJSON),
-		ClaimMappings: string(claimJSON), RoleMapping: string(roleJSON),
-		DefaultRole: p.DefaultRole, AllowJIT: p.AllowJIT, SyncRoleOnLogin: p.SyncRoleOnLogin,
-		LinkByEmail: p.LinkByEmail,
+		LoginPolicy: repo.LoginPolicy{
+			ClaimMappings: string(claimJSON), RoleMapping: string(roleJSON),
+			DefaultRole: p.DefaultRole, AllowJIT: p.AllowJIT, SyncRoleOnLogin: p.SyncRoleOnLogin,
+			LinkByEmail: p.LinkByEmail,
+		},
 	}
 }
 
@@ -446,8 +456,11 @@ func (s Service) list(ctx context.Context, f repo.Filter) ([]IdentityProvider, e
 func idpFrom(row repo.Provider) IdentityProvider {
 	p := IdentityProvider{
 		ID: row.ID, Name: row.Name, Slug: row.Slug, Protocol: row.Protocol, Preset: row.Preset,
-		Enabled: row.Enabled, SortOrder: row.SortOrder, DefaultRole: row.DefaultRole,
-		AllowJIT: row.AllowJIT, SyncRoleOnLogin: row.SyncRoleOnLogin, LinkByEmail: row.LinkByEmail,
+		Enabled: row.Enabled, SortOrder: row.SortOrder,
+		LoginPolicy: LoginPolicy{
+			DefaultRole: row.DefaultRole, AllowJIT: row.AllowJIT,
+			SyncRoleOnLogin: row.SyncRoleOnLogin, LinkByEmail: row.LinkByEmail,
+		},
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 	if row.Config != "" {

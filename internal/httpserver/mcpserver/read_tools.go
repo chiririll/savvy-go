@@ -71,24 +71,29 @@ type idArgs struct {
 }
 
 type transactionsArgs struct {
-	SpaceID       int64    `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
-	StartDate     string   `json:"start_date,omitempty" jsonschema:"Earliest date, YYYY-MM-DD."`
-	EndDate       string   `json:"end_date,omitempty" jsonschema:"Latest date, YYYY-MM-DD."`
-	Type          string   `json:"type,omitempty" jsonschema:"income, expense or transfer."`
-	Status        string   `json:"status,omitempty" jsonschema:"completed, pending or skipped."`
-	AccountID     int64    `json:"account_id,omitempty" jsonschema:"Only this account."`
-	AccountIDs    []int64  `json:"account_ids,omitempty" jsonschema:"Only these source accounts."`
-	Currency      []string `json:"currency,omitempty" jsonschema:"Only these currency codes, e.g. USD. A transfer matches if either account is in one."`
-	CategoryIDs   []int64  `json:"category_ids,omitempty" jsonschema:"Only these categories."`
-	TagIDs        []int64  `json:"tag_ids,omitempty" jsonschema:"Only these tags."`
-	Query         string   `json:"q,omitempty" jsonschema:"Search words that must all match description, item names or an amount (1879, 18.79)."`
-	ExternalID    string   `json:"external_id,omitempty" jsonschema:"Only transactions entered with this key, from any source: is this receipt already in?"`
+	SpaceID int64 `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
+	transactionFilters
 	SortBy        string   `json:"sort_by,omitempty" jsonschema:"date (default), amount or created_at."`
 	SortDirection string   `json:"sort_direction,omitempty" jsonschema:"desc (default) or asc."`
 	Page          int      `json:"page,omitempty" jsonschema:"Page number from 1."`
 	PerPage       int      `json:"per_page,omitempty" jsonschema:"Rows per page, at most 100 (default 25)."`
 	WithSummary   bool     `json:"with_summary,omitempty" jsonschema:"Also return totals."`
 	Fields        []string `json:"fields,omitempty" jsonschema:"Keys to keep per row, e.g. id, amount, payments. Dotted: payments.accountId. Default all."`
+}
+
+// transactionFilters selects matches independently of how the list is presented.
+type transactionFilters struct {
+	StartDate   string   `json:"start_date,omitempty" jsonschema:"Earliest date, YYYY-MM-DD."`
+	EndDate     string   `json:"end_date,omitempty" jsonschema:"Latest date, YYYY-MM-DD."`
+	Type        string   `json:"type,omitempty" jsonschema:"income, expense or transfer."`
+	Status      string   `json:"status,omitempty" jsonschema:"completed, pending or skipped."`
+	AccountID   int64    `json:"account_id,omitempty" jsonschema:"Only this account."`
+	AccountIDs  []int64  `json:"account_ids,omitempty" jsonschema:"Only these source accounts."`
+	Currency    []string `json:"currency,omitempty" jsonschema:"Only these currency codes, e.g. USD. A transfer matches if either account is in one."`
+	CategoryIDs []int64  `json:"category_ids,omitempty" jsonschema:"Only these categories."`
+	TagIDs      []int64  `json:"tag_ids,omitempty" jsonschema:"Only these tags."`
+	Query       string   `json:"q,omitempty" jsonschema:"Search words that must all match description, item names or an amount (1879, 18.79)."`
+	ExternalID  string   `json:"external_id,omitempty" jsonschema:"Only transactions entered with this key, from any source: is this receipt already in?"`
 }
 
 // txFieldKeys are the keys of a transaction row, as the REST API names them.
@@ -399,10 +404,10 @@ func balanceQuery(accounts []int64, from, to string) (url.Values, error) {
 
 // dayTotalsQuery turns the arguments of get_transactions_day_totals into a query.
 func dayTotalsQuery(in dayTotalsArgs) (url.Values, error) {
-	q, err := transactionsQuery(transactionsArgs{
+	q, err := transactionsQuery(transactionsArgs{transactionFilters: transactionFilters{
 		StartDate: in.StartDate, EndDate: in.EndDate, Type: in.Type, AccountID: in.AccountID,
 		AccountIDs: in.AccountIDs, Currency: in.Currency, CategoryIDs: in.CategoryIDs, TagIDs: in.TagIDs, Query: in.Query,
-	})
+	}})
 	if err != nil {
 		return nil, err
 	}

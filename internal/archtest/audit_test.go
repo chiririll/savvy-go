@@ -32,8 +32,12 @@ func TestAuditReport(t *testing.T) {
 				hard++
 			}
 		}
-		fmt.Fprintf(&report, "\n## %s: %s (soft %d, hard %d): %d found, %d over hard\n",
-			r.name, r.what, r.soft, r.hard, len(found), hard)
+		if r.hard == auditOnly {
+			fmt.Fprintf(&report, "\n## %s: %s (soft %d): %d found\n", r.name, r.what, r.soft, len(found))
+		} else {
+			fmt.Fprintf(&report, "\n## %s: %s (soft %d, hard %d): %d found, %d over hard\n",
+				r.name, r.what, r.soft, r.hard, len(found), hard)
+		}
 		for _, f := range found {
 			fmt.Fprintf(&report, "%5d  %s:%d  %s\n", f.value, f.file, f.line, f.name)
 		}

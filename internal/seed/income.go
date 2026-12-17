@@ -29,7 +29,7 @@ func (s *seeder) seedIncome(accounts map[string]*ledger.Account, incomes []ledge
 	if other != nil {
 		d := dateOn(s.now.AddDate(0, -2, 0), 12)
 		if err := s.addTx("income", accounts["checking"].ID, &other.ID,
-			float64(s.mtRand(900, 1400)), "Tax refund — IRS", d, nil, nil, nil); err != nil {
+			float64(s.mtRand(900, 1400)), "Tax refund — IRS", d, nil, nil); err != nil {
 			return err
 		}
 	}
@@ -50,7 +50,7 @@ func (s *seeder) seedSalary(accounts map[string]*ledger.Account, salary *ledger.
 		}
 		if err := s.addTx("income", accounts["checking"].ID, &salary.ID,
 			baseSalary+raise+float64(s.mtRand(-40, 40)),
-			"Acme Corp — Payroll", payday, nil, nil, nil); err != nil {
+			"Acme Corp — Payroll", payday, nil, nil); err != nil {
 			return err
 		}
 	}
@@ -73,7 +73,7 @@ func (s *seeder) seedFreelance(accounts map[string]*ledger.Account, freelance *l
 		acct = accounts["eur"]
 	}
 	return s.addTx("income", acct.ID, &freelance.ID, float64(s.mtRand(450, 1900)),
-		vendors[s.mtRand(0, 2)], d, nil, nil, nil)
+		vendors[s.mtRand(0, 2)], d, nil, nil)
 }
 
 // seedDividend adds the quarterly dividend in the first month of each quarter.
@@ -87,5 +87,5 @@ func (s *seeder) seedDividend(accounts map[string]*ledger.Account, investments *
 		return nil
 	}
 	return s.addTx("income", accounts["crypto"].ID, &investments.ID,
-		float64(s.mtRand(80, 420)), "Quarterly dividend payout", d, nil, nil, nil)
+		float64(s.mtRand(80, 420)), "Quarterly dividend payout", d, nil, nil)
 }

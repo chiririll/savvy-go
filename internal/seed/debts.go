@@ -15,7 +15,7 @@ func (s *seeder) seedTransfersDebt(accounts map[string]*ledger.Account) error {
 			to := accounts["savings"].ID
 			amt := 800.0
 			if err := s.addTx("transfer", accounts["checking"].ID, nil, amt,
-				"Automatic transfer to savings", d, &to, &amt, nil); err != nil {
+				"Automatic transfer to savings", d, &txDestination{accountID: to, amount: &amt}, nil); err != nil {
 				return err
 			}
 		}
@@ -36,7 +36,7 @@ func (s *seeder) seedTransfersDebt(accounts map[string]*ledger.Account) error {
 			if pay, _ := debt.Neg().Decimal().Float64(); pay > 0 {
 				to := accounts["credit"].ID
 				if err := s.addTx("transfer", accounts["checking"].ID, nil, pay,
-					"Amex statement payment", dCard, &to, &pay, nil); err != nil {
+					"Amex statement payment", dCard, &txDestination{accountID: to, amount: &pay}, nil); err != nil {
 					return err
 				}
 			}
@@ -47,7 +47,7 @@ func (s *seeder) seedTransfersDebt(accounts map[string]*ledger.Account) error {
 			to := accounts["mortgage"].ID
 			amt := 1680.00
 			if err := s.addTx("debt_payment", accounts["checking"].ID, nil, amt,
-				"Monthly mortgage payment", dMort, &to, &amt, nil); err != nil {
+				"Monthly mortgage payment", dMort, &txDestination{accountID: to, amount: &amt}, nil); err != nil {
 				return err
 			}
 		}
@@ -59,7 +59,7 @@ func (s *seeder) seedTransfersDebt(accounts map[string]*ledger.Account) error {
 				toAmt := round2(usdOut / eurUSDRate)
 				to := accounts["eur"].ID
 				if err := s.addTx("transfer", accounts["checking"].ID, nil, usdOut,
-					"USD → EUR top-up", dFx, &to, &toAmt, nil); err != nil {
+					"USD → EUR top-up", dFx, &txDestination{accountID: to, amount: &toAmt}, nil); err != nil {
 					return err
 				}
 			}
@@ -70,7 +70,7 @@ func (s *seeder) seedTransfersDebt(accounts map[string]*ledger.Account) error {
 	to := accounts["loan_out"].ID
 	amt := 400.0
 	return s.addTx("debt_collection", accounts["checking"].ID, nil, amt,
-		"Michael — partial repayment", d, &to, &amt, nil)
+		"Michael — partial repayment", d, &txDestination{accountID: to, amount: &amt}, nil)
 }
 
 // seedPending adds one overdue pending expense and several upcoming ones (one

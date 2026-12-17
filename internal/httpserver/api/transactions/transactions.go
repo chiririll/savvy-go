@@ -22,18 +22,21 @@ import (
 
 // listFilter reads the filters of a transaction list from the query.
 func listFilter(r *http.Request) filter.TxFilter {
+	q := r.URL.Query()
 	f := filter.TxFilter{
-		Type: r.URL.Query().Get("type"), Status: r.URL.Query().Get("status"),
-		StartDate: r.URL.Query().Get("start_date"), EndDate: r.URL.Query().Get("end_date"),
+		Type: q.Get("type"), Status: q.Get("status"),
+		Days: filter.TxDays{Start: q.Get("start_date"), End: q.Get("end_date"), Dates: stringList(q, "dates")},
+		Sort: filter.TxSort{By: q.Get("sort_by"), Dir: q.Get("sort_direction")},
+		External: filter.TxExternalKey{
+			ID: strings.TrimSpace(q.Get("external_id")), Source: q.Get("external_source"),
+		},
 	}
-	if v := r.URL.Query().Get("account_id"); v != "" {
+	if v := q.Get("account_id"); v != "" {
 		f.AccountID, _ = strconv.ParseInt(v, 10, 64)
 	}
-	if v := r.URL.Query().Get("category_id"); v != "" {
+	if v := q.Get("category_id"); v != "" {
 		f.CategoryID, _ = strconv.ParseInt(v, 10, 64)
 	}
-	q := r.URL.Query()
-	f.SortBy, f.SortDir = q.Get("sort_by"), q.Get("sort_direction")
 	f.CategoryIDs = int64List(q, "category_ids")
 	f.TagIDs = int64List(q, "tag_ids")
 	f.AccountIDs = int64List(q, "account_ids")
@@ -43,8 +46,6 @@ func listFilter(r *http.Request) filter.TxFilter {
 		}
 	}
 	f.Search = q.Get("q")
-	f.Dates = stringList(q, "dates")
-	f.ExternalID, f.ExternalSource = strings.TrimSpace(q.Get("external_id")), q.Get("external_source")
 	return f
 }
 
@@ -140,7 +141,7 @@ func transactionsIndex(w http.ResponseWriter, r *http.Request) {
 // the days: `dates`, or both ends of a range.
 func transactionsDayTotals(w http.ResponseWriter, r *http.Request) {
 	f := listFilter(r)
-	if len(f.Dates) == 0 && (f.StartDate == "" || f.EndDate == "") {
+	if len(f.Days.Dates) == 0 && (f.Days.Start == "" || f.Days.End == "") {
 		httpx.WriteMessage(w, http.StatusUnprocessableEntity, "give dates, or start_date and end_date")
 		return
 	}

@@ -33,7 +33,7 @@ func (s *seeder) createBudgets(usd *ledger.Currency, expenses []ledger.Category,
 		}
 		if _, err := s.budgets.Create(s.ctx, ledger.BudgetInput{
 			Name: b.name, Amount: decimal.NewFromFloat(b.amount), CurrencyID: &usd.ID, Period: "monthly",
-			StartDate: &start, NotifyAtPercent: &notify, CategoryIDs: ids,
+			StartDate: &start, NotifyAtPercent: &notify, Links: ledger.BudgetLinksInput{CategoryIDs: ids},
 		}); err != nil {
 			return err
 		}
@@ -52,7 +52,7 @@ func (s *seeder) createBudgets(usd *ledger.Currency, expenses []ledger.Category,
 		n := 75
 		if _, err := s.budgets.Create(s.ctx, ledger.BudgetInput{
 			Name: "Italy Trip 2026", Amount: decimal.NewFromInt(3500), CurrencyID: &usd.ID, Period: "one_time",
-			StartDate: &from, EndDate: &to, NotifyAtPercent: &n, TagIDs: []int64{vac.ID},
+			StartDate: &from, EndDate: &to, NotifyAtPercent: &n, Links: ledger.BudgetLinksInput{TagIDs: []int64{vac.ID}},
 		}); err != nil {
 			return err
 		}

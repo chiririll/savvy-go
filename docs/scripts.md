@@ -17,11 +17,10 @@ npm run screenshots -- --local full
 npm run stories -- --local Foo.stories.tsx
 ```
 
-The flag wins over `SAVVY_RUNNER=docker|local`, which wins over the default (docker). Every other argument passes through unchanged.
-
-Docker mode calls plain `docker`, so it uses your active context (`docker context use ...` or `DOCKER_HOST`) and never picks one itself. Nothing is bind-mounted: sources go up as the build context and results are copied back, so any daemon works, local or remote. Expect the repo upload on every run.
-
-`logos` and `screenshots:diff` run locally only.
+- The flag wins over `SAVVY_RUNNER=docker|local`, which wins over the default (docker). Every other argument passes through unchanged.
+- Docker mode calls plain `docker`, so it uses your active context (`docker context use ...` or `DOCKER_HOST`).
+- Nothing is bind-mounted: sources go up as the build context and results are copied back. Any daemon works, local or remote, but expect the repo upload on every run.
+- `logos` and `screenshots:diff` run locally only.
 
 Tests of the scripts themselves (the flag, the run plans): `npm run test:scripts`. They are not part of `npm test` or CI, which install only the root packages.
 
@@ -44,11 +43,9 @@ npm run screenshots -- --local           # on this machine
 
 Screenshots every page for each demo user, space and viewport (desktop and mobile).
 
-In Docker (default), [`docker-compose.screenshots.yml`](../docker-compose.screenshots.yml) builds the app, seeds demo data into an empty volume and runs Playwright against it. Config files are passed as environment variables, and the result is copied back with `docker compose cp`. When the run ends (even on failure or Ctrl+C) containers and volume are removed, so every run starts fresh.
-
-With `--local` ([`local.mts`](../scripts/screenshots/local.mts)), the same happens on this machine in a temporary directory: the frontend is built with `APP_ENV=screenshots`, the app with `go build`, and the app is seeded on empty data on a free port. `public/build` and `dist/` are left alone, and the directory is removed afterwards. Needs Go and the browser of `scripts/`: `npm --prefix scripts ci && npx --prefix scripts playwright install chromium`.
-
-Pages and scenarios run at the same time and share the browser contexts (half each; all to whichever runs alone). The number is the CPU count of the Docker host (or this machine with `--local`) unless `--concurrency=N` is given. Pages all hit one seeded app, so a very high number can slow it down instead of the run.
+- **Docker** (default): [`docker-compose.screenshots.yml`](../docker-compose.screenshots.yml) builds the app, seeds demo data into an empty volume and runs Playwright against it. The result is copied back with `docker compose cp`. Containers and volume are removed when the run ends, even on failure or Ctrl+C, so every run starts fresh.
+- **`--local`** ([`local.mts`](../scripts/screenshots/local.mts)): the same on this machine, in a temporary directory that is removed afterwards. The frontend is built with `APP_ENV=screenshots`, the app with `go build`, and seeded on empty data on a free port. `public/build` and `dist/` are left alone. Needs Go and the browser of `scripts/`: `npm --prefix scripts ci && npx --prefix scripts playwright install chromium`.
+- **Concurrency**: pages and scenarios run at the same time and share the browser contexts (half each; all to whichever runs alone). The default is the CPU count of the Docker host, or of this machine with `--local`. All pages hit one seeded app, so a very high number can slow the run down.
 
 Output goes to `screenshots/<start time>[_<config>]/` (git-ignored). Set `RUN_NAME` to name a run, e.g. `RUN_NAME=before-redesign`.
 
@@ -119,7 +116,7 @@ The script finds what to click by `data-testid` marks, added only in builds with
 
 ### Scenarios
 
-Flows you cannot reach by opening a URL on the seeded app (such as first-run setup, which needs a server with no users) are driven by scenarios in [`scenarios/flows/`](../scripts/screenshots/scenarios/flows). They run after the pages in every run and double as tests: a failed assertion fails the run (`FAILED.png` and the app's log tail are saved).
+Scenarios in [`scenarios/flows/`](../scripts/screenshots/scenarios/flows) drive flows you cannot reach by opening a URL on the seeded app, such as first-run setup, which needs a server with no users. They run after the pages in every run and double as tests: a failed assertion fails the run, saving `FAILED.png` and the app's log tail.
 
 - **Own server.** Each scenario, per language, theme and viewport, starts the app binary on an empty data directory and free port, then discards it. The binary is `SAVVY_BIN`, else the Docker image's, else one from `go build`. A binary from `go build` serves `public/build` (or `SAVVY_WEB_DIR/public/build`; `--local` sets both), so run `APP_ENV=screenshots npm run build` first. Shots go to `scenarios/<name>/<language>-<theme>/<viewport>/NN-<shot>.png`.
 - **Detail.** `detail` sets how much is shot; steps and assertions always run. A shot declared `{ name: 'wrong-password', detail: true }` is taken only at `full`. The scenario axes can differ from the pages': for example pages in English only, onboarding in both languages and themes.

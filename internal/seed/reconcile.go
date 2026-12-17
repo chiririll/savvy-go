@@ -25,8 +25,9 @@ func (d *demo) reconcile() error {
 		return err
 	}
 	s := &seeder{
-		ctx: d.ctx, db: db, now: d.now, end: d.now, accts: ledger.Accounts{DB: db},
-		start: startOfMonth(d.now.AddDate(0, -d.months, 0)),
+		ctx: d.ctx, db: db, now: d.now, end: d.now,
+		start:        startOfMonth(d.now.AddDate(0, -d.months, 0)),
+		seedServices: seedServices{accts: ledger.Accounts{DB: db}},
 	}
 	return s.seedReconciliations(home.accounts)
 }

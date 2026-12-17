@@ -18,12 +18,9 @@ func (r Repo) q() *sqlc.Queries { return db.Q(r.DB) }
 
 // Rule is a stored rule.
 type Rule struct {
-	ID                              int64
-	Name, TriggerType               string
-	Description                     *string
-	Priority, RunsCount             int
-	Conditions, Actions             string
-	IsActive, StopProcessing        bool
+	ID int64
+	Fields
+	RunsCount                       int
 	LastRunAt, CreatedAt, UpdatedAt *time.Time
 }
 
@@ -45,8 +42,11 @@ type Filter struct {
 
 func ruleOf(x sqlc.AutomationRule) Rule {
 	r := Rule{
-		ID: x.ID, Name: x.Name, TriggerType: x.TriggerType, Priority: int(x.Priority), RunsCount: int(x.RunsCount),
-		Conditions: x.Conditions, Actions: x.Actions, IsActive: x.IsActive != 0, StopProcessing: x.StopProcessing != 0,
+		ID: x.ID, RunsCount: int(x.RunsCount),
+		Fields: Fields{
+			Name: x.Name, TriggerType: x.TriggerType, Priority: int(x.Priority),
+			Conditions: x.Conditions, Actions: x.Actions, IsActive: x.IsActive != 0, StopProcessing: x.StopProcessing != 0,
+		},
 	}
 	if x.Description.Valid {
 		r.Description = &x.Description.String

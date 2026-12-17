@@ -116,8 +116,9 @@ func TestWebAuthnCredTimes(t *testing.T) {
 
 func TestNewImport(t *testing.T) {
 	im := importer.Import{
-		ID: "i1", Status: "completed", CreatedCount: 2, SkippedCount: 1, ErrorCount: 1,
-		Errors: []importer.RowError{{Row: 4, Message: "bad date"}},
+		ID: "i1", Status: "completed",
+		Progress: importer.Progress{CreatedCount: 2, SkippedCount: 1, ErrorCount: 1},
+		Errors:   []importer.RowError{{Row: 4, Message: "bad date"}},
 		Meta: importer.Meta{
 			Headers:         []string{"date", "amount"},
 			DetectedFormats: importer.Formats{DateFormat: "ISO", AmountFormat: "US", HasHeader: true, Delimiter: ";"},

@@ -359,7 +359,7 @@ func TestDayTotalsCoverTheWholeDayAcrossPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	days, err := e.txs.DayTotals(e.ctx, filter.TxFilter{Dates: []string{"2024-02-01", "2024-02-02"}})
+	days, err := e.txs.DayTotals(e.ctx, filter.TxFilter{Days: filter.TxDays{Dates: []string{"2024-02-01", "2024-02-02"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestDayTotalsCoverTheWholeDayAcrossPages(t *testing.T) {
 	if got := days[1].Totals[0].Amount.Decimal().String(); got != "-20" {
 		t.Errorf("2024-02-01 = %s, want -20", got)
 	}
-	only, _ := e.txs.DayTotals(e.ctx, filter.TxFilter{Dates: []string{"2024-02-02"}})
+	only, _ := e.txs.DayTotals(e.ctx, filter.TxFilter{Days: filter.TxDays{Dates: []string{"2024-02-02"}}})
 	if len(only) != 1 {
 		t.Errorf("a day outside the filter is counted: %+v", only)
 	}

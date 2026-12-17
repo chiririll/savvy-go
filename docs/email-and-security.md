@@ -4,15 +4,20 @@ Server settings live in `config.toml`, see [Deployment](deployment.md#configurat
 
 ## Email
 
-Without a mail server everything works: reset and invitation links are shown for you to copy and send. With one, Go Savvy can email them. Some things need it, see [how invitations are made](spaces.md#invitations).
+Everything works without a mail server: reset and invitation links are shown for you to copy and send. With one, Go Savvy emails them. Some things need it, see [how invitations are made](spaces.md#invitations).
 
-Set it up in **Administration → System → Email**, or in `[mailer]` in `config.toml`. While mail is off the panel shows only its status and the **Send email** switch; turn the switch on to reveal the server fields (they stay open if the saved settings have a problem). Saving in the panel writes the file and takes effect at once, no restart. **Test connection** connects and signs in with the values in the form, saved or not, without sending anything; **Save** runs the same test first and keeps the settings only if it passes (switching mail off is saved without a test). A **Send test email** button checks the saved connection and sends a message to you. If the application cannot write `config.toml` (a read-only mount), the form is locked and you edit the file and restart.
+Set it up in **Administration → System → Email**, or in `[mailer]` in `config.toml`.
 
-**What the emails look like.** Password links, email confirmation and invitations are sent as an HTML email with a plain-text copy for clients that show only text. Each has a button for the action and the raw link below it, a note that it can be ignored if unexpected, and the date the link is valid until (UTC, no time). Dark mode follows the reader's client. The logo is sent inside the email, so opening it makes no request to your server or anyone else's.
+**In the panel:**
 
-**Language.** English and Russian. Whoever sends a password link or an invitation picks the language of that email in the **Email language** field (it starts as their own interface language). It is used for that one email and is not saved on the account. Confirmation emails use the language of the interface of the person who asked for them. An unknown language falls back to English.
+- Turn on **Send email** to show the server fields.
+- **Test connection** connects and signs in with the values in the form, saved or not, and sends nothing.
+- **Save** runs the same test first and keeps the settings only if it passes. It writes the file and applies at once. Switching mail off is saved without a test.
+- **Send test email** checks the saved connection and sends a message to you.
+- Leave the password field empty to keep the stored password; clear it on purpose to remove it. The panel never shows it.
+- If `config.toml` is read-only, the form is locked: edit the file and restart.
 
-In the panel, leave the password field empty to keep the stored password; clear it on purpose to remove it. A configuration that cannot work (empty host, bad port, a `user` without a password) is refused with the field at fault, unless mail is switched off.
+**In the file:**
 
 ```toml
 [mailer]
@@ -32,32 +37,40 @@ from = "Go Savvy <savvy@example.com>"
 | `smtp`               | 25   | No encryption. Only for a trusted relay on the same host or network. |
 
 - The TLS certificate is checked. `skip_verify = true` accepts any, for self-signed certificates.
-- `user` and `password` are optional (leave `user` empty for a relay without login). The password is plain text in `config.toml`, so make the file readable by the application only. The admin panel never shows it.
+- `user` and `password` are optional: leave `user` empty for a relay without login. The password is plain text in the file, so make the file readable by the application only.
 - `timeout` is seconds to wait for the server (default 10).
-- A mistake in the section does not stop the server. Mail is switched off, the log says why, and the Email page shows the problem.
+- A configuration that cannot work (empty host, bad port, a `user` without a password) is refused in the panel with the field at fault. In the file it does not stop the server: mail is switched off, the log says why, and the Email page shows the problem.
+
+**The emails.** Password links, email confirmation and invitations are HTML emails with a plain-text copy. Each has a button, the raw link below it, a note that it can be ignored if unexpected, and the date the link is valid until (UTC). The logo is sent inside the email, so opening it makes no request to any server.
+
+**Language.** English and Russian. Whoever sends a password link or an invitation picks the language of that one email in **Email language**; it starts as their interface language and is not saved on the account. Confirmation emails use the interface language of the person who asked. An unknown language falls back to English.
 
 With mail working and `app_url` set:
 
-- **Administration → Users → Email a reset link** sends a one-time password link (valid 1 hour). Not offered for yourself, SSO-only users, or when password sign-in is off. **Reset password** still shows a link to copy.
-- **Administration → Users → New user** (no password) can email the set-password link (valid 7 days). With email confirmation on, emailing is the only option, because a link you hand over proves nothing about the mailbox. Setting the password through an emailed link also marks the email confirmed; a link you hand over never does.
+- **Administration → Users → Email a reset link** sends a one-time password link. Not offered for yourself, for SSO-only users, or when password sign-in is off. **Reset password** still shows a link to copy.
+- **Administration → Users → New user** (no password) can email the set-password link. With email confirmation on, emailing is the only option.
 - **Space → Settings** invitations by email send the link to that address only. The inviter never sees it.
 
 ## Email confirmation
 
 An address becomes confirmed when:
 
-- the user opens the link in a confirmation email (valid 7 days). If a different user is signed in in that browser, the link is refused (and stays valid for its owner);
-- they register from an invitation **email** (the link went only to that address). An account made from a copied link starts unconfirmed;
+- the user opens the link in a confirmation email (valid 7 days). If a different user is signed in in that browser, the link is refused and stays valid for its owner;
+- they register from an invitation **email**, or set their password through an emailed link. A link you copy and hand over proves nothing about the mailbox, so it never confirms;
 - they sign in through SSO and the provider reports the address as verified;
-- a server admin uses **Mark email as confirmed** in **Administration → Users**. Changing a user's address clears the mark.
+- a server admin uses **Mark email as confirmed** in **Administration → Users**.
 
-By default nothing depends on this. Turn on **Administration → System → Require email confirmation** and users with an unconfirmed address see only a "confirm your email" page (with a resend button) until they confirm. Their API tokens are blocked too. The first admin starts unconfirmed as well.
+Changing a user's address clears the mark.
 
-- **Safe to enable.** It can only be turned on when mail and `app_url` work and your own address is confirmed. Turning it off is always possible.
-- **Restoring a backup** brings the setting back as it was. If you restore a server where it is on and all admins are unconfirmed, nobody can pass the page until mail works and someone confirms (or you restore a backup where it is off).
+By default nothing depends on this. With **Administration → System → Require email confirmation** on, users with an unconfirmed address see only a "confirm your email" page with a resend button, and their API tokens are blocked. The first admin starts unconfirmed too.
+
+- **Safe to enable.** It can be turned on only when mail and `app_url` work and your own address is confirmed. Turning it off is always possible.
+- **Restoring a backup** brings the setting back as it was. If it is on and all admins are unconfirmed, nobody can pass the page until mail works and someone confirms, or you restore a backup where it is off.
 - **Links** are random tokens stored hashed. A link works once, a newer one replaces the older, and changing the address ends it.
 
-**Invitation cooldown.** Any space admin can make the server email an address by inviting it. To prevent mailbox flooding, an address cannot be invited again for 1–2 hours after an invitation to it was revoked or expired, in any space. A server admin can end the wait early in **Administration → System → Invitation cooldown**, for one address or all.
+### Invitation cooldown
+
+Any space admin can make the server email an address by inviting it. To prevent mailbox flooding, an address cannot be invited again for 1–2 hours after an invitation to it was revoked or expired, in any space. A server admin can end the wait early in **Administration → System → Invitation cooldown**, for one address or all.
 
 ## Password links
 
@@ -73,13 +86,13 @@ A link that sets a password works once, and a newer link for the same user repla
 reset_ttl = 60
 ```
 
-- Using a reset link signs the user out everywhere and **deletes all their API tokens**, including connected MCP apps. They must create them again. Changing your own password in **Settings** signs out your other sessions but keeps your tokens.
-- The token is part of the link's address. Pages send `Referrer-Policy: no-referrer`, so browsers do not leak it. A reverse proxy still logs full addresses by default: leave `/set-password/` and `/api/auth/password/` out of its access log, or redact them, and keep the log private.
+- **A reset link** signs the user out everywhere and **deletes all their API tokens**, including connected MCP apps. Changing your own password in **Settings** signs out your other sessions but keeps your tokens.
+- **Keep links out of logs.** The token is part of the link's address. Pages send `Referrer-Policy: no-referrer`, so browsers do not leak it, but a reverse proxy logs full addresses by default: leave `/set-password/` and `/api/auth/password/` out of its access log, or redact them.
 - Passwords are at least 8 characters everywhere.
 
 ## Sign-in rate limits
 
-These routes are throttled: sign-in, second factor, passkey sign-in, first-run registration and bootstrap password check, password reset links, invitation links and email confirmation links. Over the limit they answer `429` with a `Retry-After` header (seconds).
+These routes are throttled: sign-in, second factor, passkey sign-in, first-run registration and the bootstrap password check, password reset links, invitation links and email confirmation links. Over the limit they answer `429` with a `Retry-After` header (seconds).
 
 | Key | Default | Limit |
 |-----|---------|-------|
@@ -98,6 +111,6 @@ account_rate_limit = 5
 
 ## Two-factor lockout
 
-- **5 tries per sign-in.** After the password step, the fifth wrong code (authenticator or recovery) ends the sign-in. The user enters the password again.
-- **Lockout across sign-ins.** After **10 wrong codes in a row**, the account gets no two-factor sign-in for **1 minute**. Each further wrong code doubles the wait, up to **1 hour**. During the wait, sign-in answers "Too many wrong verification codes" (`429`). A right code clears the count. Not configurable.
-- **Each code works once.** An authenticator code is accepted a single time, and the next must come from a later 30-second step. After signing in, wait for a new code before the next step that asks for one (such as turning 2FA off). Recovery codes are used up by their first success and stored as SHA-256 hashes.
+- **5 tries per sign-in.** After the password step, the fifth wrong code (authenticator or recovery) ends the sign-in, and the user enters the password again.
+- **Lockout across sign-ins.** After **10 wrong codes in a row**, the account gets no two-factor sign-in for **1 minute**. Each further wrong code doubles the wait, up to **1 hour**. Meanwhile sign-in answers "Too many wrong verification codes" (`429`). A right code clears the count. Not configurable.
+- **Each code works once.** The next authenticator code must come from a later 30-second step, so after signing in, wait for a new code before the next step that asks for one (such as turning 2FA off). Recovery codes are used up by their first success and stored as SHA-256 hashes.

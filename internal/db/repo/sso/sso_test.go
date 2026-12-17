@@ -24,8 +24,11 @@ func newRepo(t *testing.T) (ssorepo.Repo, int64) {
 
 func provider(slug string, enabled bool) ssorepo.Save {
 	return ssorepo.Save{
-		Name: slug, Slug: slug, Protocol: "oidc", Preset: "generic", DefaultRole: "user", Enabled: enabled,
-		AllowJIT: true, SortOrder: 1, Config: `{"issuer":"x"}`, Secrets: `{}`, ClaimMappings: `{}`, RoleMapping: `[]`,
+		Name: slug, Slug: slug, Protocol: "oidc", Preset: "generic", Enabled: enabled,
+		SortOrder: 1, Config: `{"issuer":"x"}`, Secrets: `{}`,
+		LoginPolicy: ssorepo.LoginPolicy{
+			DefaultRole: "user", AllowJIT: true, ClaimMappings: `{}`, RoleMapping: `[]`,
+		},
 	}
 }
 
@@ -58,11 +61,15 @@ func TestProvidersAreListedFilteredUpdated(t *testing.T) {
 
 	up := provider("a", false)
 	up.Name = "Renamed"
+	up.LoginPolicy = ssorepo.LoginPolicy{
+		DefaultRole: "guest", SyncRoleOnLogin: true, LinkByEmail: true,
+		ClaimMappings: `{"subject":"uid"}`, RoleMapping: `[{"claim":"group","value":"staff","role":"user"}]`,
+	}
 	if err := r.Update(ctx, a, up, now); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := r.List(ctx, ssorepo.Filter{ID: a}); got[0].Name != "Renamed" || got[0].Enabled {
-		t.Fatalf("updated = %+v", got[0])
+	if got, err := r.List(ctx, ssorepo.Filter{ID: a}); err != nil || len(got) != 1 || got[0].Save != up {
+		t.Fatalf("updated = %+v, %v; want settings %+v", got, err, up)
 	}
 	if err := r.Delete(ctx, a); err != nil {
 		t.Fatal(err)

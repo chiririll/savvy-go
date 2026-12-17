@@ -14,26 +14,32 @@ import (
 // Repo reads and writes the uploads table of the server database.
 type Repo struct{ DB store.DB }
 
+// FileMetadata describes the original file independently of storage and transfer state.
+type FileMetadata struct {
+	OriginalName string
+	MimeType     *string
+	Size         *int64
+}
+
 // Upload is one row.
 type Upload struct {
-	ID, Bucket, ObjectKey, Disk, OriginalName, Status string
-	UserID                                            *int64
-	Path, MimeType                                    *string
-	Size                                              *int64
-	PartSize                                          int
-	TotalParts                                        *int
-	ExpiresAt                                         *time.Time
+	ID, Bucket, ObjectKey, Disk, Status string
+	UserID                              *int64
+	Path                                *string
+	FileMetadata
+	PartSize   int
+	TotalParts *int
+	ExpiresAt  *time.Time
 }
 
 // New is a pending upload.
 type New struct {
-	ID, Bucket, ObjectKey, Disk, OriginalName, Status string
-	UserID                                            int64
-	MimeType                                          *string
-	Size                                              *int64
-	PartSize                                          int
-	TotalParts                                        *int
-	ExpiresAt, Now                                    time.Time
+	ID, Bucket, ObjectKey, Disk, Status string
+	UserID                              int64
+	FileMetadata
+	PartSize       int
+	TotalParts     *int
+	ExpiresAt, Now time.Time
 }
 
 func (r Repo) Insert(ctx context.Context, u New) error {
@@ -59,8 +65,8 @@ func (r Repo) ByID(ctx context.Context, id string) (*Upload, error) {
 		return nil, err
 	}
 	u := Upload{
-		ID: row.ID, Bucket: row.Bucket, ObjectKey: row.ObjectKey, Disk: row.Disk,
-		OriginalName: row.OriginalName, Status: row.Status,
+		ID: row.ID, Bucket: row.Bucket, ObjectKey: row.ObjectKey, Disk: row.Disk, Status: row.Status,
+		FileMetadata: FileMetadata{OriginalName: row.OriginalName},
 	}
 	if row.PartSize.Valid {
 		u.PartSize = int(row.PartSize.Int64)

@@ -38,7 +38,7 @@ func TestQueryHelpersRefuseBadDatesValues(t *testing.T) {
 }
 
 func TestTransactionsQueryPassesTheSearchText(t *testing.T) {
-	q, err := transactionsQuery(transactionsArgs{Query: "armchair & 1 879"})
+	q, err := transactionsQuery(transactionsArgs{transactionFilters: transactionFilters{Query: "armchair & 1 879"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,9 @@ func TestQueryIDsSkipUnsetOnes(t *testing.T) {
 }
 
 func TestTransactionsQueryPassesAccountsAndCurrencies(t *testing.T) {
-	q, err := transactionsQuery(transactionsArgs{AccountIDs: []int64{1, 0, 2}, Currency: []string{"usd", " ", "JPY"}})
+	q, err := transactionsQuery(transactionsArgs{transactionFilters: transactionFilters{
+		AccountIDs: []int64{1, 0, 2}, Currency: []string{"usd", " ", "JPY"},
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +130,7 @@ func TestShapeDataKeepsAmpersands(t *testing.T) {
 }
 
 func TestTransactionsQueryPassesTheExternalKey(t *testing.T) {
-	q, err := transactionsQuery(transactionsArgs{ExternalID: "F6HDVMNQ-5105"})
+	q, err := transactionsQuery(transactionsArgs{transactionFilters: transactionFilters{ExternalID: "F6HDVMNQ-5105"}})
 	if err != nil {
 		t.Fatal(err)
 	}

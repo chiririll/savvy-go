@@ -14,13 +14,7 @@ import (
 	"savvy-go/internal/store"
 )
 
-type seeder struct {
-	ctx       context.Context
-	db        store.DB
-	now       time.Time
-	start     time.Time
-	end       time.Time
-	rng       *rand.Rand
+type seedServices struct {
 	txs       ledger.Transactions
 	accts     ledger.Accounts
 	debts     ledger.Debts
@@ -31,7 +25,17 @@ type seeder struct {
 	envelopes ledger.Envelopes
 	recur     recurring.Service
 	auto      automation.Service
-	expenses  []expenseCand
+}
+
+type seeder struct {
+	seedServices
+	ctx      context.Context
+	db       store.DB
+	now      time.Time
+	start    time.Time
+	end      time.Time
+	rng      *rand.Rand
+	expenses []expenseCand
 	// queue holds the transactions addTx has not stored yet; see flush.
 	queue []queuedTx
 	// catNames is the name of each expense category, by id.
@@ -50,22 +54,26 @@ type expenseCand struct {
 func seedWorkspace(ctx context.Context, db store.DB, now time.Time, months int) (map[string]*ledger.Account, error) {
 	start := startOfMonth(now.AddDate(0, -months, 0))
 	s := &seeder{
-		ctx:       ctx,
-		db:        db,
-		now:       now,
-		start:     start,
-		end:       now,
-		rng:       rand.New(rand.NewSource(rngSeed)),
-		txs:       ledger.Transactions{DB: db},
-		accts:     ledger.Accounts{DB: db},
-		debts:     ledger.Debts{Accounts: ledger.Accounts{DB: db}, Transactions: ledger.Transactions{DB: db}},
-		cards:     ledger.CreditCards{Accounts: ledger.Accounts{DB: db}},
-		cats:      ledger.Categories{DB: db},
-		tags:      ledger.Tags{DB: db},
-		budgets:   ledger.Budgets{DB: db},
-		envelopes: ledger.Envelopes{DB: db},
-		recur:     recurring.Service{DB: db, Ledger: func(d store.DB) recurring.Occurrences { return ledger.Templates{DB: d} }},
-		auto:      automation.Service{DB: db, Txs: ledger.Transactions{DB: db}},
+		ctx:   ctx,
+		db:    db,
+		now:   now,
+		start: start,
+		end:   now,
+		rng:   rand.New(rand.NewSource(rngSeed)),
+		seedServices: seedServices{
+			txs:       ledger.Transactions{DB: db},
+			accts:     ledger.Accounts{DB: db},
+			debts:     ledger.Debts{Accounts: ledger.Accounts{DB: db}, Transactions: ledger.Transactions{DB: db}},
+			cards:     ledger.CreditCards{Accounts: ledger.Accounts{DB: db}},
+			cats:      ledger.Categories{DB: db},
+			tags:      ledger.Tags{DB: db},
+			budgets:   ledger.Budgets{DB: db},
+			envelopes: ledger.Envelopes{DB: db},
+			recur: recurring.Service{DB: db, Ledger: func(d store.DB) recurring.Occurrences {
+				return ledger.Templates{DB: d}
+			}},
+			auto: automation.Service{DB: db, Txs: ledger.Transactions{DB: db}},
+		},
 	}
 	curs := ledger.Currencies{DB: db}
 	usd, err := curs.ByCode(ctx, "USD")

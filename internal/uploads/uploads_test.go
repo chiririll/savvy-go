@@ -278,7 +278,8 @@ func TestPruneExpiredAbortsStaleUploads(t *testing.T) {
 	for id, exp := range map[string]time.Time{"stale": now.Add(-time.Hour), "stale-done": now.Add(-time.Hour)} {
 		if err := r.Insert(ctx, repo.New{
 			ID: id, UserID: uid, Bucket: "transaction-imports", ObjectKey: "transaction-imports/" + id, Disk: "local",
-			OriginalName: id + ".csv", Size: ptr(int64(3)), PartSize: 1024, Status: uploadPending, ExpiresAt: exp, Now: now,
+			FileMetadata: FileMetadata{OriginalName: id + ".csv", Size: ptr(int64(3))},
+			PartSize:     1024, Status: uploadPending, ExpiresAt: exp, Now: now,
 		}); err != nil {
 			t.Fatal(err)
 		}

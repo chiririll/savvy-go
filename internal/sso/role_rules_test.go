@@ -59,7 +59,7 @@ func TestMatchRoleRule(t *testing.T) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
-	typed := IdentityProvider{RoleMapping: []map[string]any{{"claim": "dept", "value": "eng", "role": "admin"}}}
+	typed := IdentityProvider{LoginPolicy: LoginPolicy{RoleMapping: []map[string]any{{"claim": "dept", "value": "eng", "role": "admin"}}}}
 	if got := (Service{}).mappedRole(typed, id); got != auth.RoleAdmin {
 		t.Errorf("a typed rule list: %q", got)
 	}

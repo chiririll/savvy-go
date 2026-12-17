@@ -32,20 +32,21 @@ const (
 // Completed reports whether every part has arrived and the file is assembled.
 func (u Upload) Completed() bool { return u.Status == uploadCompleted }
 
+// FileMetadata describes the original file independently of storage and transfer state.
+type FileMetadata = repo.FileMetadata
+
 type Upload struct {
-	ID           string
-	UserID       *int64
-	Bucket       string
-	ObjectKey    string
-	Disk         string
-	Path         *string
-	OriginalName string
-	MimeType     *string
-	Size         *int64
-	PartSize     int
-	TotalParts   *int
-	Status       string
-	ExpiresAt    *time.Time
+	ID        string
+	UserID    *int64
+	Bucket    string
+	ObjectKey string
+	Disk      string
+	Path      *string
+	FileMetadata
+	PartSize   int
+	TotalParts *int
+	Status     string
+	ExpiresAt  *time.Time
 }
 
 type Service struct {
@@ -102,9 +103,9 @@ func (s Service) Create(
 		totalParts = &n
 	}
 	err := s.repo().Insert(ctx, repo.New{
-		ID: id, UserID: userID, Bucket: bucket, ObjectKey: key, Disk: "local", OriginalName: filename,
-		MimeType: mime, Size: size, PartSize: partSize, TotalParts: totalParts, Status: uploadPending,
-		ExpiresAt: exp, Now: now,
+		ID: id, UserID: userID, Bucket: bucket, ObjectKey: key, Disk: "local", Status: uploadPending,
+		FileMetadata: FileMetadata{OriginalName: filename, MimeType: mime, Size: size},
+		PartSize:     partSize, TotalParts: totalParts, ExpiresAt: exp, Now: now,
 	})
 	if err != nil {
 		return nil, err
@@ -119,7 +120,7 @@ func (s Service) ByID(ctx context.Context, id string) (*Upload, error) {
 	}
 	return &Upload{
 		ID: row.ID, UserID: row.UserID, Bucket: row.Bucket, ObjectKey: row.ObjectKey, Disk: row.Disk,
-		Path: row.Path, OriginalName: row.OriginalName, MimeType: row.MimeType, Size: row.Size,
+		Path: row.Path, FileMetadata: row.FileMetadata,
 		PartSize: row.PartSize, TotalParts: row.TotalParts, Status: row.Status, ExpiresAt: row.ExpiresAt,
 	}, nil
 }

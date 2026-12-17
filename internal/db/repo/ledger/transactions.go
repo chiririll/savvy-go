@@ -19,6 +19,18 @@ import (
 // in a currency of its own) and its tags. Nothing ties payments to lines; the
 // ledger compares them.
 type Tx struct {
+	txRow
+	Payments []Payment
+	Lines    []Line
+	Tags     []Tag
+	// TransferStatus is the status of the space transfer a payment belongs to
+	// ("" when none); RecurringID the rule whose occurrence this is.
+	TransferStatus string
+	RecurringID    *int64
+}
+
+// txRow holds the columns of the transaction itself, before loading relations.
+type txRow struct {
 	ID                int64
 	Type, Status      string
 	Description, Date *string
@@ -28,13 +40,6 @@ type Tx struct {
 	CreatedBy         *int64
 	CreatedAt         *time.Time
 	UpdatedAt         *time.Time
-	Payments          []Payment
-	Lines             []Line
-	Tags              []Tag
-	// TransferStatus is the status of the space transfer a payment belongs to
-	// ("" when none); RecurringID the rule whose occurrence this is.
-	TransferStatus string
-	RecurringID    *int64
 }
 
 // Payment is money that moved on one account; negative when it left.
@@ -57,10 +62,11 @@ type Line struct {
 
 func txOf(x sqlc.GetTransactionRow) Tx {
 	return Tx{
-		ID: x.ID, Type: x.Type, Status: x.Status, Description: optString(x.Description), Date: optString(x.Date),
-		DayOrder: optInt64(x.DayOrder), ExternalSource: optString(x.ExternalSource), ExternalID: optString(x.ExternalID),
-		CreatedBy: optInt64(x.CreatedBy),
-		CreatedAt: optTime(x.CreatedAt), UpdatedAt: optTime(x.UpdatedAt),
+		txRow: txRow{
+			ID: x.ID, Type: x.Type, Status: x.Status, Description: optString(x.Description), Date: optString(x.Date),
+			DayOrder: optInt64(x.DayOrder), ExternalSource: optString(x.ExternalSource), ExternalID: optString(x.ExternalID),
+			CreatedBy: optInt64(x.CreatedBy), CreatedAt: optTime(x.CreatedAt), UpdatedAt: optTime(x.UpdatedAt),
+		},
 		Payments: []Payment{}, Lines: []Line{}, Tags: []Tag{},
 	}
 }

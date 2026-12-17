@@ -11,9 +11,9 @@ import (
 
 // jsonKeys is the JSON keys of a struct's fields, for the allowed set of parseFields.
 func jsonKeys(v any) map[string]bool {
-	t := reflect.TypeOf(v)
-	keys := make(map[string]bool, t.NumField())
-	for f := range t.Fields() {
+	fields := reflect.VisibleFields(reflect.TypeOf(v))
+	keys := make(map[string]bool, len(fields))
+	for _, f := range fields {
 		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != "" && name != "-" {
 			keys[name] = true
 		}

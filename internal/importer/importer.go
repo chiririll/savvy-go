@@ -29,21 +29,20 @@ func (s Service) CountsByStatus(ctx context.Context) (map[string]int, error) {
 	return s.repo().CountsByStatus(ctx)
 }
 
+// Progress counts rows discovered during parsing and handled during execution.
+type Progress = repo.Progress
+
 type Import struct {
-	ID            string
-	UserID        *int64
-	UploadID      *string
-	Status        string
-	Mapping       map[string]any
-	Options       map[string]any
-	TotalRows     *int
-	ProcessedRows int
-	CreatedCount  int
-	SkippedCount  int
-	ErrorCount    int
-	Errors        []RowError
-	Meta          Meta
-	Message       *string
+	ID       string
+	UserID   *int64
+	UploadID *string
+	Status   string
+	Mapping  map[string]any
+	Options  map[string]any
+	Progress
+	Errors  []RowError
+	Meta    Meta
+	Message *string
 }
 
 // RowError is a row the import could not take, numbered from 1.
@@ -96,9 +95,8 @@ func (s Service) ByID(ctx context.Context, id string) (*Import, error) {
 		return nil, err
 	}
 	im := Import{
-		ID: row.ID, UserID: row.UserID, UploadID: row.UploadID, Status: row.Status, TotalRows: row.TotalRows,
-		ProcessedRows: row.ProcessedRows, CreatedCount: row.CreatedCount, SkippedCount: row.SkippedCount,
-		ErrorCount: row.ErrorCount, Message: row.Message,
+		ID: row.ID, UserID: row.UserID, UploadID: row.UploadID, Status: row.Status,
+		Progress: row.Progress, Message: row.Message,
 	}
 	if row.Mapping != nil {
 		_ = json.Unmarshal([]byte(*row.Mapping), &im.Mapping)

@@ -241,7 +241,7 @@ func TestDatesFilterKeepsOnlyThoseDays(t *testing.T) {
 	f.expense(t, f.cash, 100, "2026-01-02")
 	c := f.expense(t, f.cash, 100, "2026-01-03")
 
-	rows, total, err := f.repo.Filtered(ctx, filter.TxFilter{Dates: []string{"2026-01-01", "2026-01-03"}}, 50, 0)
+	rows, total, err := f.repo.Filtered(ctx, filter.TxFilter{Days: filter.TxDays{Dates: []string{"2026-01-01", "2026-01-03"}}}, 50, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

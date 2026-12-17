@@ -38,19 +38,24 @@ func NormalizeRole(role string) string {
 }
 
 type User struct {
-	ID                 int64
-	Name               string
-	Email              string
-	Password           *string
-	Role               string
-	IsSSOOnly          bool
-	EmailVerified      bool
+	ID            int64
+	Name          string
+	Email         string
+	Password      *string
+	Role          string
+	IsSSOOnly     bool
+	EmailVerified bool
+	TwoFactorCredentials
+	Deleted   bool
+	CreatedAt *time.Time
+	UpdatedAt *time.Time
+}
+
+// TwoFactorCredentials holds the authenticator secret and its enrollment state.
+type TwoFactorCredentials struct {
 	TwoFactorSecret    *string
 	TwoFactorEnabled   bool
 	TwoFactorConfirmed bool
-	Deleted            bool
-	CreatedAt          *time.Time
-	UpdatedAt          *time.Time
 }
 
 func (u User) IsInactive() bool {
@@ -217,8 +222,8 @@ func userFrom(r *repo.User, err error) (*User, error) {
 func toUser(r *repo.User) *User {
 	return &User{
 		ID: r.ID, Name: r.Name, Email: r.Email, Password: r.Password, Role: r.Role,
-		IsSSOOnly: r.SSOOnly, EmailVerified: r.EmailVerified, TwoFactorSecret: r.TwoFactorSecret,
-		TwoFactorEnabled: r.TwoFactorEnabled, TwoFactorConfirmed: r.TwoFactorConfirmed,
-		Deleted: r.Deleted, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		IsSSOOnly: r.SSOOnly, EmailVerified: r.EmailVerified,
+		TwoFactorCredentials: TwoFactorCredentials(r.TwoFactorCredentials),
+		Deleted:              r.Deleted, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }

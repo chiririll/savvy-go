@@ -15,8 +15,8 @@ func TestExtractIdentityFollowsTheClaimMappings(t *testing.T) {
 	}
 
 	custom := IdentityProvider{
-		Preset:        "custom_oidc",
-		ClaimMappings: map[string]any{"subject": "uid", "email": "mail", "email_verified": "mail_ok"},
+		Preset:      "custom_oidc",
+		LoginPolicy: LoginPolicy{ClaimMappings: map[string]any{"subject": "uid", "email": "mail", "email_verified": "mail_ok"}},
 	}
 	id = extractIdentity(custom, map[string]any{"uid": float64(42), "mail": "x@test.com", "mail_ok": "true"}, nil)
 	if id.Subject != "42" || id.Email != "x@test.com" || !id.EmailVerified {
