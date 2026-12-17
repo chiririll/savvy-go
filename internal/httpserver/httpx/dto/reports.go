@@ -96,13 +96,14 @@ func NewMoneyFlow(r reports.MoneyFlowReport) MoneyFlow {
 }
 
 type PaceMonth struct {
-	Budget        *money.Money  `json:"budget"`
-	DailyExpenses []money.Money `json:"dailyExpenses"`
-	CurrentDay    *int          `json:"currentDay"`
-	DaysInMonth   int           `json:"daysInMonth"`
-	TotalSpent    money.Money   `json:"totalSpent"`
-	MonthStart    string        `json:"monthStart"`
-	MonthEnd      string        `json:"monthEnd"`
+	Budget                     *money.Money  `json:"budget"`
+	DailyExpenses              []money.Money `json:"dailyExpenses"`
+	PreviousMonthDailyExpenses []money.Money `json:"previousMonthDailyExpenses"`
+	CurrentDay                 *int          `json:"currentDay"`
+	DaysInMonth                int           `json:"daysInMonth"`
+	TotalSpent                 money.Money   `json:"totalSpent"`
+	MonthStart                 string        `json:"monthStart"`
+	MonthEnd                   string        `json:"monthEnd"`
 }
 
 type ExpensePace struct {
@@ -115,7 +116,8 @@ func NewExpensePace(r reports.ExpensePaceReport) ExpensePace {
 		Months: Map(r.Months, func(m reports.PaceMonth) PaceMonth {
 			return PaceMonth{
 				Budget: m.Budget, DailyExpenses: orEmpty(m.DailyExpenses), CurrentDay: m.CurrentDay,
-				DaysInMonth: m.DaysInMonth, TotalSpent: m.TotalSpent, MonthStart: m.MonthStart, MonthEnd: m.MonthEnd,
+				PreviousMonthDailyExpenses: m.PreviousMonthDailyExpenses,
+				DaysInMonth:                m.DaysInMonth, TotalSpent: m.TotalSpent, MonthStart: m.MonthStart, MonthEnd: m.MonthEnd,
 			}
 		}),
 		Currency: reportCurrency(r.Currency),

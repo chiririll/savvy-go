@@ -1,9 +1,8 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactECharts from '@/components/shared/charts/ReactECharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn, formatCurrency } from '@/lib/utils'
 import { useExpensePace } from '@/hooks'
 import { isNarrowChart, useElementWidth } from '@/hooks/use-element-width'
@@ -23,20 +22,11 @@ export function ExpensePaceChart({ filters }: ExpensePaceChartProps) {
     const theme = useChartTheme()
     const [chartRef, chartWidth] = useElementWidth<HTMLDivElement>()
     const isNarrow = isNarrowChart(chartWidth)
-    const [selectedMonth, setSelectedMonth] = useState(0)
-
-    const monthsData = useMemo(() => {
-        if (!data?.months?.length) return null
-        return data.months.map(processMonthData)
-    }, [data, i18n.language])
-
-    useEffect(() => {
-        if (monthsData?.length) {
-            setSelectedMonth(monthsData.length - 1)
-        }
-    }, [data])
-
-    const currentMonthData = monthsData?.[Math.min(selectedMonth, (monthsData?.length ?? 1) - 1)]
+    const latestMonth = data?.months.at(-1)
+    const currentMonthData = useMemo(
+        () => (latestMonth ? processMonthData(latestMonth) : null),
+        [latestMonth, i18n.language],
+    )
     const chartOption = useMemo(() => {
         if (!currentMonthData || !data) return null
         return buildChartOption(currentMonthData, data.currency, theme, isNarrow)
@@ -92,38 +82,22 @@ export function ExpensePaceChart({ filters }: ExpensePaceChartProps) {
             <CardContent>
                 {isLoading ? (
                     <Skeleton className="h-[300px]" />
-                ) : !chartOption || !monthsData ? (
+                ) : !chartOption || !currentMonthData ? (
                     <div className="h-[300px] flex items-center justify-center text-muted-foreground">
                         {t('reports.expensePace.noData')}
                     </div>
                 ) : (
                     <>
-                        {monthsData.length > 1 && (
-                            <div className="mb-4">
-                                <Select
-                                    value={String(selectedMonth)}
-                                    onValueChange={(v) => setSelectedMonth(Number(v))}
-                                >
-                                    <SelectTrigger className="w-full sm:w-[180px]" aria-label={t('reports.filters.month')}>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {monthsData.map((m, i) => (
-                                            <SelectItem key={i} value={String(i)}>
-                                                {m.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        )}
+                        <p className="mb-2 text-sm text-muted-foreground">{currentMonthData.label}</p>
 
                         <div ref={chartRef} style={{ height: 300 }}>
                             {/* Mount once measured so the chart animates in a single pass */}
-                            {chartWidth > 0 && <ReactECharts option={chartOption} ariaLabel={t('reports.expensePace.title')} style={{ height: 300 }} />}
+                            {chartWidth > 0 && (
+                                <ReactECharts option={chartOption} notMerge ariaLabel={t('reports.expensePace.title')} style={{ height: 300 }} />
+                            )}
                         </div>
 
-                        {currentMonthData && <ExpensePaceSummary month={currentMonthData} currency={currency} />}
+                        <ExpensePaceSummary month={currentMonthData} currency={currency} />
                     </>
                 )}
             </CardContent>

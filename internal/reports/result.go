@@ -57,13 +57,14 @@ type MoneyFlowReport struct {
 
 // PaceMonth is the spending of one month, cumulated per day.
 type PaceMonth struct {
-	Budget        *money.Money // nil without a monthly budget
-	DailyExpenses []money.Money
-	CurrentDay    *int // day of the month today is; nil for another month
-	DaysInMonth   int
-	TotalSpent    money.Money
-	MonthStart    string
-	MonthEnd      string
+	Budget                     *money.Money // nil without a monthly budget
+	DailyExpenses              []money.Money
+	PreviousMonthDailyExpenses []money.Money // nil when not comparing with the previous period
+	CurrentDay                 *int          // day of the month today is; nil for another month
+	DaysInMonth                int
+	TotalSpent                 money.Money
+	MonthStart                 string
+	MonthEnd                   string
 }
 
 type ExpensePaceReport struct {

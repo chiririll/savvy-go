@@ -3,6 +3,7 @@ package reports
 import (
 	"context"
 	"math"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -209,37 +210,52 @@ func (s Service) ExpensePace(ctx context.Context, f Filter) ExpensePaceReport {
 	q := s.open(ctx, f)
 	now := s.now()
 	r := f.Range(now)
-	daily := q.daily("expense", r)
+	cursor := calendar.StartOfMonth(r.Start)
+	withPrevious := f.CompareWith == "previous_period"
+	queryRange := r
+	if withPrevious {
+		queryRange.Start = calendar.AddMonths(cursor, -1)
+	}
+	daily := q.daily("expense", queryRange)
 	budget := q.monthlyBudget()
 	today := dateOnly(now)
 	months := []PaceMonth{}
-	cursor := calendar.StartOfMonth(r.Start)
 	for !cursor.After(r.End) {
 		if cursor.After(today) && (cursor.Year() != today.Year() || cursor.Month() != today.Month()) {
 			break
 		}
-		days := calendar.DaysInMonth(cursor)
-		cumulative := make([]money.Money, 0, days)
-		total := q.zero()
-		for i := 0; i < days; i++ {
-			day := cursor.AddDate(0, 0, i)
-			if !day.Before(r.Start) && !day.After(r.End) {
-				total = total.Add(daily.at(day.Format("2006-01-02")).Total)
-			}
-			cumulative = append(cumulative, total)
+		monthEnd := calendar.EndOfMonth(cursor)
+		cumulative, total := cumulativeMonth(daily, cursor, r)
+		var previous []money.Money
+		if withPrevious {
+			start := calendar.AddMonths(cursor, -1)
+			previous, _ = cumulativeMonth(daily, start, dateRange{start, calendar.EndOfMonth(start)})
 		}
 		var currentDay *int
 		if cursor.Year() == today.Year() && cursor.Month() == today.Month() {
 			currentDay = ptrTo(today.Day())
 		}
 		months = append(months, PaceMonth{
-			Budget: budget, DailyExpenses: cumulative,
-			CurrentDay: currentDay, DaysInMonth: days, TotalSpent: total,
-			MonthStart: cursor.Format("2006-01-02"), MonthEnd: calendar.EndOfMonth(cursor).Format("2006-01-02"),
+			Budget: budget, DailyExpenses: cumulative, PreviousMonthDailyExpenses: previous,
+			CurrentDay: currentDay, DaysInMonth: len(cumulative), TotalSpent: total,
+			MonthStart: cursor.Format("2006-01-02"), MonthEnd: monthEnd.Format("2006-01-02"),
 		})
 		cursor = calendar.StartOfMonth(calendar.AddMonths(cursor, 1))
 	}
 	return ExpensePaceReport{Months: months, Currency: q.code()}
+}
+
+func cumulativeMonth(daily lookup[string, dayTotal], month time.Time, r dateRange) ([]money.Money, money.Money) {
+	cumulative := make([]money.Money, calendar.DaysInMonth(month))
+	total := daily.none.Total
+	for i := range cumulative {
+		day := month.AddDate(0, 0, i)
+		if !day.Before(r.Start) && !day.After(r.End) {
+			total = total.Add(daily.at(day.Format("2006-01-02")).Total)
+		}
+		cumulative[i] = total
+	}
+	return cumulative, total
 }
 
 func (s Service) ExpensesByCategory(ctx context.Context, f Filter) ExpensesByCategoryReport {

@@ -165,6 +165,12 @@ Income and spending links attribute lines to accounts in proportion to their pay
 
 Opposite transfers are netted. To break a cycle, the smallest transfer link in that cycle is removed and reflected in the accounts' `kept` and `fromBalance` calculations instead. `totals.transferred` sums only the displayed transfer links, not gross transfer volume. `totals.savings` is income minus expenses and can be negative.
 
+## Expense pace report
+
+`GET /api/spaces/{space}/reports/expense-pace` returns cumulative daily spending by month. With `compare_with=previous_period`, each month includes `previousMonthDailyExpenses`, the cumulative daily spending for its full preceding calendar month under the same account, category, and tag filters. The field is `null` otherwise.
+
+The chart shows the latest month in the page's selected date range. To inspect an earlier month, select it in the page's period control. **Previous period** adds a dotted **Previous month** line, aligned by day of month; only days present in both months are shown in the comparison. In the current month, the **Today** dot marks spending through `currentDay` (numbered from 1).
+
 ## Audit log
 
 Every change to a transaction (created, edited, deleted, confirmed, skipped, or part of a bulk create) is written to the space's audit log in the same save as the change. An entry holds:

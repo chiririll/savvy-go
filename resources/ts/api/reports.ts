@@ -44,6 +44,7 @@ export interface MoneyFlowData {
 export interface ExpensePaceMonth {
     budget: number | null
     dailyExpenses: number[]
+    previousMonthDailyExpenses: number[] | null
     currentDay: number | null
     daysInMonth: number
     totalSpent: number

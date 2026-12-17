@@ -78,6 +78,7 @@ paths:
     get:
       tags: [Reports]
       summary: Expense pace
+      description: With compare_with=previous_period, each month includes previousMonthDailyExpenses for its full preceding calendar month under the same filters. Otherwise that field is null.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
