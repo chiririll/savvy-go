@@ -107,7 +107,7 @@ A transaction is one event with the **payments** that moved the money and the **
 ```
 
 - **Payment**: money that moved on one account, signed, in that account's currency. An expense is negative, an income positive, and change is a payment of the opposite sign on another account. An account appears once. Zero is refused.
-- **Line**: a positive amount for a category of the transaction's type, in one of the currencies of the payment accounts (`currency_id` can be left out when they share one). An income or expense needs at least one line; a transfer may have fee lines in expense categories. Reports read lines only, so change is never income.
+- **Line**: a positive amount for a category of the transaction's type, in one of the currencies of the payment accounts (`currency_id` can be left out when they share one). An income or expense needs at least one line; a transfer may have fee lines in expense categories. Reports read income and expense amounts from lines, so change is never income.
 - **Note**: a line's `note` is markdown with no length limit of its own. A list of products is a markdown list.
 - **Payments and lines need not agree.** On save, the API converts both to the base currency at the current rates and answers `difference` (payments less lines) if they disagree. It never refuses the save for that.
 - **Debt and space accounts** cannot be paid directly: a debt moves through the debts endpoints, a space account through a transfer to another space.
@@ -154,6 +154,22 @@ A rule is `{"template": {...}, "schedule": {...}, "is_active": true}`.
 - **Template**: a transaction as above. The amount of **one** payment may be `null` (with `"estimated": true`): each occurrence then takes whatever balances the others at that day's rates, which covers a transfer between currencies.
 - **Schedule**: `{"frequency": "monthly", "interval": 1, "day_of_month": 5, "start": "2026-12-05", "end": null}`.
 - A rule whose template stops working (an account was deleted) stops, with the reason in `error`. Saving it again clears the error.
+
+## Money flow report
+
+`GET /api/spaces/{space}/reports/money-flow` returns a graph in the space's base currency with node kinds `income`, `account`, `expense`, `kept` (inflow left in an account), `fromBalance` (outflow beyond inflow) and `transfer-space` (reserved for cross-space transfers). Each node has a unique `name` used by links and an `entityId` for its account or category, or `null` for nodes without one.
+
+Income and spending links attribute lines to accounts in proportion to their payments within the same transaction, in base currency; these links are not a budget or a trace from a particular income to an expense.
+
+`hasActivity` is a required boolean that reports whether the selected period and filters matched any eligible income, expense or transfer activity before simplifying the graph. It can be `true` even when opposite transfers cancel out and `links` is empty.
+
+Opposite transfers are netted. To break a cycle, the smallest transfer link in that cycle is removed and reflected in the accounts' `kept` and `fromBalance` calculations instead. `totals.transferred` sums only the displayed transfer links, not gross transfer volume. `totals.savings` is income minus expenses and can be negative.
+
+## Expense pace report
+
+`GET /api/spaces/{space}/reports/expense-pace` returns cumulative daily spending by month. With `compare_with=previous_period`, each month includes `previousMonthDailyExpenses`, the cumulative daily spending for its full preceding calendar month under the same account, category, and tag filters. The field is `null` otherwise.
+
+The chart shows the latest month in the page's selected date range. To inspect an earlier month, select it in the page's period control. **Previous period** adds a dotted **Previous month** line, aligned by day of month; only days present in both months are shown in the comparison. In the current month, the **Today** dot marks spending through `currentDay` (numbered from 1).
 
 ## Audit log
 

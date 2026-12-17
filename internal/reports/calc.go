@@ -3,11 +3,12 @@ package reports
 import (
 	"context"
 	"math"
+	"time"
 
 	"github.com/shopspring/decimal"
 
-	"savvy-go/internal/db/filter"
 	ledgerrepo "savvy-go/internal/db/repo/ledger"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
 	"savvy-go/internal/platform/calendar"
@@ -48,8 +49,8 @@ func (q report) code() string {
 	return q.base.Code
 }
 
-func (q report) where(typ string, r dateRange, categoryID int64) filter.ReportWhere {
-	return filter.ReportWhere{
+func (q report) where(typ string, r dateRange, categoryID int64) reportdb.ReportWhere {
+	return reportdb.ReportWhere{
 		Type: typ, Start: r.Start.Format("2006-01-02"), End: r.End.Format("2006-01-02"),
 		CategoryID: categoryID, AccountIDs: q.f.AccountIDs, CategoryIDs: q.f.CategoryIDs, TagIDs: q.f.TagIDs,
 	}
@@ -91,26 +92,25 @@ func (q report) average(total money.Money, days, per int) money.Money {
 }
 
 func (q report) sum(typ string, r dateRange, categoryID int64) money.Money {
-	return filter.SumByType(q.ctx, q.DB, q.where(typ, r, categoryID), q.unit)
+	return reportdb.SumByType(q.ctx, q.DB, q.where(typ, r, categoryID), q.unit)
 }
 
 type catTotal struct {
 	ID    int64
 	Name  string
 	Icon  string
-	Color string
+	Color *string
 	// ParentID is the parent category, 0 for a top-level one.
 	ParentID int64
 	Total    money.Money
-	Node     string
 }
 
 func (q report) byCategory(typ string, r dateRange) []catTotal {
 	out := []catTotal{}
-	for _, x := range filter.SumGroupedByCategory(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
+	for _, x := range reportdb.SumGroupedByCategory(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
 		out = append(out, catTotal{
 			ID: x.ID, Name: x.Name, Icon: coalesce(x.Icon.String, "circle"),
-			Color: coalesce(x.Color.String, "#64748b"), ParentID: x.ParentID, Total: x.Total,
+			Color: ptrIfSet(x.Color.String), ParentID: x.ParentID, Total: x.Total,
 		})
 	}
 	return out
@@ -123,7 +123,7 @@ type dayTotal struct {
 
 func (q report) daily(typ string, r dateRange) lookup[string, dayTotal] {
 	out := lookup[string, dayTotal]{m: map[string]dayTotal{}, none: dayTotal{Total: q.zero()}}
-	for _, x := range filter.DailyTotals(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
+	for _, x := range reportdb.DailyTotals(q.ctx, q.DB, q.where(typ, r, 0), q.unit) {
 		out.m[x.Day] = dayTotal{Total: x.Total, Count: x.Count}
 	}
 	return out
@@ -131,7 +131,7 @@ func (q report) daily(typ string, r dateRange) lookup[string, dayTotal] {
 
 func (q report) byPeriod(typ string, r dateRange, groupBy string, categoryID int64) lookup[string, money.Money] {
 	out := lookup[string, money.Money]{m: map[string]money.Money{}, none: q.zero()}
-	for _, x := range filter.GroupedByPeriod(q.ctx, q.DB, q.where(typ, r, categoryID), groupBy, q.unit) {
+	for _, x := range reportdb.GroupedByPeriod(q.ctx, q.DB, q.where(typ, r, categoryID), groupBy, q.unit) {
 		out.m[x.Key] = x.Total
 	}
 	return out
@@ -210,37 +210,52 @@ func (s Service) ExpensePace(ctx context.Context, f Filter) ExpensePaceReport {
 	q := s.open(ctx, f)
 	now := s.now()
 	r := f.Range(now)
-	daily := q.daily("expense", r)
+	cursor := calendar.StartOfMonth(r.Start)
+	withPrevious := f.CompareWith == "previous_period"
+	queryRange := r
+	if withPrevious {
+		queryRange.Start = calendar.AddMonths(cursor, -1)
+	}
+	daily := q.daily("expense", queryRange)
 	budget := q.monthlyBudget()
 	today := dateOnly(now)
 	months := []PaceMonth{}
-	cursor := calendar.StartOfMonth(r.Start)
 	for !cursor.After(r.End) {
 		if cursor.After(today) && (cursor.Year() != today.Year() || cursor.Month() != today.Month()) {
 			break
 		}
-		days := calendar.DaysInMonth(cursor)
-		cumulative := make([]money.Money, 0, days)
-		total := q.zero()
-		for i := 0; i < days; i++ {
-			day := cursor.AddDate(0, 0, i)
-			if !day.Before(r.Start) && !day.After(r.End) {
-				total = total.Add(daily.at(day.Format("2006-01-02")).Total)
-			}
-			cumulative = append(cumulative, total)
+		monthEnd := calendar.EndOfMonth(cursor)
+		cumulative, total := cumulativeMonth(daily, cursor, r)
+		var previous []money.Money
+		if withPrevious {
+			start := calendar.AddMonths(cursor, -1)
+			previous, _ = cumulativeMonth(daily, start, dateRange{start, calendar.EndOfMonth(start)})
 		}
 		var currentDay *int
 		if cursor.Year() == today.Year() && cursor.Month() == today.Month() {
 			currentDay = ptrTo(today.Day())
 		}
 		months = append(months, PaceMonth{
-			Budget: budget, DailyExpenses: cumulative,
-			CurrentDay: currentDay, DaysInMonth: days, TotalSpent: total,
-			MonthStart: cursor.Format("2006-01-02"), MonthEnd: calendar.EndOfMonth(cursor).Format("2006-01-02"),
+			Budget: budget, DailyExpenses: cumulative, PreviousMonthDailyExpenses: previous,
+			CurrentDay: currentDay, DaysInMonth: len(cumulative), TotalSpent: total,
+			MonthStart: cursor.Format("2006-01-02"), MonthEnd: monthEnd.Format("2006-01-02"),
 		})
 		cursor = calendar.StartOfMonth(calendar.AddMonths(cursor, 1))
 	}
 	return ExpensePaceReport{Months: months, Currency: q.code()}
+}
+
+func cumulativeMonth(daily lookup[string, dayTotal], month time.Time, r dateRange) ([]money.Money, money.Money) {
+	cumulative := make([]money.Money, calendar.DaysInMonth(month))
+	total := daily.none.Total
+	for i := range cumulative {
+		day := month.AddDate(0, 0, i)
+		if !day.Before(r.Start) && !day.After(r.End) {
+			total = total.Add(daily.at(day.Format("2006-01-02")).Total)
+		}
+		cumulative[i] = total
+	}
+	return cumulative, total
 }
 
 func (s Service) ExpensesByCategory(ctx context.Context, f Filter) ExpensesByCategoryReport {
@@ -284,7 +299,7 @@ func (s Service) CategorySummary(ctx context.Context, f Filter, typ string) ([]l
 		amount := x.Total
 		out = append(out, ledger.Category{
 			ID: x.ID, Name: x.Name, Type: typ,
-			Icon: ptrTo(x.Icon), Color: ptrTo(x.Color), TotalAmount: &amount,
+			Icon: ptrTo(x.Icon), Color: x.Color, TotalAmount: &amount,
 		})
 		total = total.Add(amount)
 	}
@@ -332,8 +347,42 @@ func (s Service) CashFlowOverTime(ctx context.Context, f Filter, groupBy string)
 }
 
 func (s Service) Heatmap(ctx context.Context, f Filter) HeatmapReport {
+	return s.heatmap(ctx, f, f.Range(s.now()))
+}
+
+// AnnualHeatmap shows a rolling year and the selected period, or the selected calendar year on its own.
+func (s Service) AnnualHeatmap(ctx context.Context, f Filter) HeatmapReport {
+	return s.annualHeatmap(ctx, f, dateOnly(s.now()))
+}
+
+func (s Service) annualHeatmap(ctx context.Context, f Filter, today time.Time) HeatmapReport {
+	selected := f.Range(today)
+	window := selected
+	if f.PeriodType != "year" {
+		y, m, d := calendar.AddMonths(today, -12).AddDate(0, 0, 1).Date()
+		start := time.Date(y, m, d, 0, 0, 0, 0, today.Location())
+		if start.Before(window.Start) {
+			window.Start = start
+		}
+		window.Start = window.Start.AddDate(0, 0, -int(window.Start.Weekday()))
+		if today.After(window.End) {
+			window.End = today
+		}
+	}
+	dataRange := window
+	if today.Before(dataRange.End) {
+		dataRange.End = today
+	}
+	got := s.heatmap(ctx, f, dataRange)
+	got.Window = &HeatmapWindow{
+		Start: window.Start.Format("2006-01-02"), End: window.End.Format("2006-01-02"),
+		SelectedStart: selected.Start.Format("2006-01-02"), SelectedEnd: selected.End.Format("2006-01-02"),
+	}
+	return got
+}
+
+func (s Service) heatmap(ctx context.Context, f Filter, r dateRange) HeatmapReport {
 	q := s.open(ctx, f)
-	r := f.Range(s.now())
 	daily := q.daily("expense", r)
 	items := []HeatmapDay{}
 	peak := q.zero()
@@ -357,10 +406,10 @@ func (q report) monthlyBudget() *money.Money {
 	if !scoped && len(f.AccountIDs) > 0 {
 		return nil
 	}
-	var limits []filter.BudgetAmount
+	var limits []reportdb.BudgetAmount
 	switch {
 	case scoped:
-		limits = filter.ScopedMonthlyBudgets(q.ctx, q.DB, f.CategoryIDs, f.TagIDs)
+		limits = reportdb.ScopedMonthlyBudgets(q.ctx, q.DB, f.CategoryIDs, f.TagIDs)
 	default:
 		repo := ledgerrepo.Repo{DB: q.DB}
 		if global := repo.GlobalMonthlyBudget(q.ctx); global != nil {
@@ -372,7 +421,7 @@ func (q report) monthlyBudget() *money.Money {
 			return nil
 		}
 		for _, r := range rows {
-			limits = append(limits, filter.BudgetAmount{Amount: r.Amount, Rate: r.Rate, IsBase: r.IsBase})
+			limits = append(limits, reportdb.BudgetAmount{Amount: r.Amount, Rate: r.Rate, IsBase: r.IsBase})
 		}
 	}
 	total := decimal.Zero

@@ -20,9 +20,19 @@ const overview = (currency: string | null, scale = 1): OverviewMetrics => ({
 })
 
 const flow = (currency: string | null): MoneyFlowData => ({
-    nodes: [{ name: 'Salary', itemStyle: { color: '#3b82f6' } }, { name: 'Rent', itemStyle: { color: '#f97316' } }],
-    links: [{ source: 'Salary', target: 'Rent', value: 500 }],
-    totals: { income: 1000, expenses: 500, savings: 500 },
+    hasActivity: true,
+    nodes: [
+        { name: 'Salary', kind: 'income', entity: { id: 1 } },
+        { name: 'Card', kind: 'account', entity: { id: 1, currencyCode: 'USD' } },
+        { name: 'Rent', kind: 'expense', entity: { id: 2 } },
+        { name: '__kept__', kind: 'kept' },
+    ],
+    links: [
+        { source: 'Salary', target: 'Card', value: 1000 },
+        { source: 'Card', target: 'Rent', value: 500 },
+        { source: 'Card', target: '__kept__', value: 500 },
+    ],
+    totals: { income: 1000, expenses: 500, savings: 500, transferred: 0 },
     currency,
 })
 
@@ -70,7 +80,7 @@ const reports = (currency: string | null, scale = 1) => [
     reply('get', '/reports/transactions/by-category', byCategory(currency)),
     reply('get', '/reports/transactions/dynamics', {
         dates: ['2030-01-01', '2030-01-02'],
-        datasets: [{ id: 0, name: 'Total', color: '#3b82f6', data: [100, 200] }],
+        datasets: [{ id: 0, name: 'Total', color: null, data: [100, 200] }],
         currency,
     }),
     reply('get', '/reports/transactions/top', { currency, items: [] }),

@@ -330,7 +330,11 @@ func (h Handler) addLookupReadTools(srv *mcp.Server) {
 			Description: "Run one of the space's reports (spending by category, cash flow, net worth, ...) for a period. " +
 				"Totals are in the space's base currency unless the report says otherwise. Reports: overview, " +
 				"money_flow, expense_pace, expenses_by_category, cash_flow_over_time, transactions_summary, " +
-				"transactions_by_category, transactions_dynamics, transactions_top, net_worth, net_worth_history.",
+				"transactions_by_category, transactions_dynamics, transactions_top, net_worth, net_worth_history. " +
+				"money_flow shows income categories flowing into accounts, accounts paying expense categories, " +
+				"and transfers between accounts. Category amounts are attributed to accounts using the payments " +
+				"within each transaction; these links are not budgets or a trace from a particular income to an expense. " +
+				"The transferred total sums displayed transfer links after netting opposite transfers and breaking cycles.",
 			Annotations: ro("Get report"),
 		},
 		func(ctx context.Context, req *mcp.CallToolRequest, in reportArgs) (*mcp.CallToolResult, any, error) {

@@ -11,6 +11,8 @@ paths:
         - {name: end_date, in: query, schema: {type: string, format: date}}
         - {name: account_id, in: query, schema: {type: integer}}
         - {name: account_ids, in: query, schema: {type: string}, description: Comma separated ids}
+        - {name: from_account_id, in: query, schema: {type: integer}, description: Requires a negative payment on this account.}
+        - {name: to_account_id, in: query, schema: {type: integer}, description: Requires a positive payment on this account. If both account directions are given both must match.}
         - name: currency
           in: query
           schema: {type: string}
@@ -18,6 +20,20 @@ paths:
             Comma separated currency codes. A transfer matches when either of its accounts is in one.
         - {name: category_id, in: query, schema: {type: integer}}
         - {name: category_ids, in: query, schema: {type: string}, description: Comma separated ids}
+        - {name: include_subcategories, in: query, schema: {type: boolean}, description: Also match direct children of `category_ids`.}
+        - {name: uncategorised, in: query, schema: {type: boolean}, description: Require at least one line with no category.}
+        - name: "report_category_ids[]"
+          in: query
+          schema: {type: array, items: {type: integer}}
+          description: >-
+            Exact report category IDs, never expanded. One line must satisfy both this selection and
+            the other category filters. The expense summary counts only transfer fees on matching lines.
+        - name: include_transfer_fees
+          in: query
+          schema: {type: boolean}
+          description: >-
+            With `type=expense`, also match transfers with a fee line that satisfies all category filters.
+            Only matching fee lines count toward the expense summary. All other filters still apply.
         - {name: tag_ids, in: query, schema: {type: string}, description: Comma separated ids}
         - name: q
           in: query
@@ -269,8 +285,24 @@ paths:
         - {name: end_date, in: query, schema: {type: string, format: date}}
         - {name: type, in: query, schema: {type: string, enum: [income, expense, transfer]}}
         - {name: account_ids, in: query, schema: {type: string}, description: Comma separated ids}
+        - {name: from_account_id, in: query, schema: {type: integer}, description: Requires a negative payment on this account.}
+        - {name: to_account_id, in: query, schema: {type: integer}, description: Requires a positive payment on this account. If both account directions are given both must match.}
         - {name: currency, in: query, schema: {type: string}}
         - {name: category_ids, in: query, schema: {type: string}, description: Comma separated ids}
+        - {name: include_subcategories, in: query, schema: {type: boolean}, description: Also match direct children of `category_ids`.}
+        - {name: uncategorised, in: query, schema: {type: boolean}, description: Require at least one line with no category.}
+        - name: "report_category_ids[]"
+          in: query
+          schema: {type: array, items: {type: integer}}
+          description: >-
+            Exact report category IDs, never expanded. One line must satisfy both this selection and
+            the other category filters. Only transfer fees on matching lines contribute to day totals.
+        - name: include_transfer_fees
+          in: query
+          schema: {type: boolean}
+          description: >-
+            With `type=expense`, also match transfers with a fee line that satisfies all category filters.
+            Only matching fee lines count toward day totals. All other filters still apply.
         - {name: tag_ids, in: query, schema: {type: string}, description: Comma separated ids}
         - {name: q, in: query, schema: {type: string, maxLength: 200}}
       responses:

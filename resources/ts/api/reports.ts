@@ -15,10 +15,11 @@ export interface OverviewMetrics {
     currency: string | null
 }
 
-export interface SankeyNode {
-    name: string
-    itemStyle: { color: string }
-}
+export type SankeyNode = { name: string } & (
+    | { kind: 'account'; entity: { id: number; currencyCode: string } }
+    | { kind: 'income' | 'expense'; entity: { id: number | null } }
+    | { kind: 'kept' | 'fromBalance' | 'transfer-space' }
+)
 
 export interface SankeyLink {
     source: string
@@ -29,10 +30,12 @@ export interface SankeyLink {
 export interface MoneyFlowData {
     nodes: SankeyNode[]
     links: SankeyLink[]
+    hasActivity: boolean
     totals: {
         income: number
         expenses: number
         savings: number
+        transferred: number
     }
     currency: string | null
 }
@@ -40,6 +43,7 @@ export interface MoneyFlowData {
 export interface ExpensePaceMonth {
     budget: number | null
     dailyExpenses: number[]
+    previousMonthDailyExpenses: number[] | null
     currentDay: number | null
     daysInMonth: number
     totalSpent: number
@@ -58,7 +62,7 @@ export interface CategoryExpense {
     parentId?: number
     name: string
     icon: string
-    color: string
+    color: string | null
     /** On a parent: its whole group, subcategories included. */
     current: number
     previous: number
@@ -98,6 +102,7 @@ export interface ActivityHeatmapData {
     items: HeatmapDataPoint[]
     max: number
     currency: string | null
+    window?: { start: string; end: string; selectedStart: string; selectedEnd: string }
 }
 
 // Transaction Reports (Expenses/Income)
@@ -120,7 +125,7 @@ export interface TransactionCategoryItem {
     parentId?: number
     name: string
     icon: string
-    color: string
+    color: string | null
     value: number
     percentage: number
 }
@@ -130,7 +135,7 @@ export interface TransactionCategoryParent {
     id: number
     name: string
     icon: string
-    color: string
+    color: string | null
 }
 
 export interface TransactionsByCategoryData {
@@ -143,7 +148,7 @@ export interface TransactionsByCategoryData {
 export interface TransactionDynamicsDataset {
     id: number
     name: string
-    color: string
+    color: string | null
     data: number[]
 }
 
@@ -163,7 +168,7 @@ export interface TopTransactionItem {
         id: number
         name: string
         icon: string
-        color: string
+        color: string | null
     } | null
     /** The account that moved the most. */
     account: {
@@ -260,7 +265,7 @@ export const reportsApi = {
         }),
 
     getActivityHeatmap: (filters: ReportFilters) =>
-        api.get<ActivityHeatmapData>('/reports/activity-heatmap', { params: buildParams(filters) }),
+        api.get<ActivityHeatmapData>('/reports/activity-heatmap', { params: { ...buildParams(filters), year_context: 'true' } }),
 
     // Transaction Reports (Expenses/Income)
     getTransactionSummary: (filters: ReportFilters, type: ReportTransactionType) =>

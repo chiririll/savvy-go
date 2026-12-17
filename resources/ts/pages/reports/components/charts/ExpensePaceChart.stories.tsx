@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 
 import type { ExpensePaceData, ExpensePaceMonth } from '@/api/reports'
 import { overlayA11y } from '@/test/a11y'
@@ -13,15 +13,18 @@ import { ExpensePaceChart } from './ExpensePaceChart'
 
 // A finished month of 31 days (no "today"), so nothing depends on the date the test runs.
 const month = (budget: number | null, totalSpent: number, monthStart = '2030-01-01'): ExpensePaceMonth => {
-    const daily = Array.from({ length: 31 }, (_, i) => (totalSpent * (i + 1)) / 31)
+    const [year, monthNumber] = monthStart.split('-').map(Number)
+    const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+    const daily = Array.from({ length: daysInMonth }, (_, i) => (totalSpent * (i + 1)) / daysInMonth)
     return {
         budget,
         dailyExpenses: daily,
+        previousMonthDailyExpenses: null,
         currentDay: null,
-        daysInMonth: 31,
+        daysInMonth,
         totalSpent,
         monthStart,
-        monthEnd: monthStart.replace('-01', '-31'),
+        monthEnd: `${monthStart.slice(0, 7)}-${daysInMonth}`,
     }
 }
 
@@ -86,16 +89,18 @@ export const InDinar: Story = {
 }
 
 export const SeveralMonths: Story = {
-    beforeEach: ({ msw }) =>
-        msw.use(reply('get', '/reports/expense-pace', pace('EUR', month(500, 300), month(500, 700, '2030-02-01')))),
+    beforeEach: ({ msw }) => {
+        const jan = month(500, 300)
+        const feb = { ...month(500, 700, '2030-02-01'), previousMonthDailyExpenses: jan.dailyExpenses }
+        msw.use(reply('get', '/reports/expense-pace', pace('EUR', jan, feb)))
+    },
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement)
-        // The last month is the one shown; the select goes back to the earlier one.
         await expect(await canvas.findByText('200.00 € over budget', { exact: false })).toBeVisible()
-        await userEvent.click(canvas.getByRole('combobox', { name: 'Month' }))
-        const options = await screen.findAllByRole('option')
-        await userEvent.click(options[0])
-        await waitFor(() => expect(canvas.getByText('200.00 € under budget')).toBeVisible())
+        await expect(canvas.getByText('Feb 2030')).toBeVisible()
+        await expectChartDrawn(canvasElement)
+        await expect(canvas.queryByText('Previous month')).not.toBeInTheDocument()
+        await expect(canvas.queryByRole('combobox', { name: 'Month' })).not.toBeInTheDocument()
     },
 }
 

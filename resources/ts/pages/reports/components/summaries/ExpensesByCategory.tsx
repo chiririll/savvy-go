@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatCurrency } from '@/lib/utils'
 import { localizeDefaultName } from '@/lib/format/localized-name'
 import { colorShades } from '@/lib/ui/color-shades'
+import { DEFAULT_CATEGORY_CHART_COLOR } from '@/constants/colors'
 import { TrendingUp, TrendingDown, AlertTriangle, ChevronRight, ChevronDown } from 'lucide-react'
 import { useExpensesByCategory } from '@/hooks'
 import type { CategoryExpense } from '@/api/reports'
@@ -71,7 +72,8 @@ export function ExpensesByCategory({ filters }: ExpensesByCategoryProps) {
                     data.categories.map((category) => {
                         const children = category.children ?? []
                         const isOpen = expanded.has(category.id)
-                        const shades = colorShades(category.color, children.length)
+                        const color = category.color ?? DEFAULT_CATEGORY_CHART_COLOR
+                        const shades = colorShades(color, children.length)
                         const parentName = localizeDefaultName(category.name)
                         return (
                             <div key={category.id}>
@@ -100,7 +102,7 @@ export function ExpensesByCategory({ filters }: ExpensesByCategoryProps) {
                                     <CategoryRow
                                         category={category}
                                         name={parentName}
-                                        color={category.color}
+                                        color={color}
                                         maxValue={maxValue}
                                         compare={filters.compareWith !== 'none'}
                                         currency={data.currency}

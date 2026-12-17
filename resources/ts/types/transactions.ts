@@ -131,6 +131,13 @@ export interface TransactionFilters {
     account_id?: number
     category_id?: number
     account_ids?: number[]
+    from_account_id?: number
+    to_account_id?: number
+    include_subcategories?: boolean
+    /** Exact report categories; intersect with the clicked category on the same line. */
+    report_category_ids?: number[]
+    uncategorised?: boolean
+    include_transfer_fees?: boolean
     /** Currency codes; a transfer matches if either account is in one. */
     currency?: string[]
     /** Free text: every word must match the description or a number. */

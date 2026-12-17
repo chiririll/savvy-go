@@ -29,5 +29,7 @@ export const CHART_COLORS = [
     '#a3e635', // lime-400
 ]
 
+export const DEFAULT_CATEGORY_CHART_COLOR = '#64748b'
+
 // Алиас для обратной совместимости
 export const COLOR_OPTIONS = CATEGORY_COLORS

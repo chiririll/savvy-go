@@ -42,11 +42,8 @@ export function OverviewTab({ filters }: OverviewTabProps) {
             {/* Sankey Diagram */}
             <SankeyDiagram filters={filters} />
 
-            {/* Expense Pace Chart and Activity Heatmap */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <ExpensePaceChart filters={filters} />
-                <ActivityHeatmap filters={filters} />
-            </div>
+            <ExpensePaceChart filters={filters} />
+            <ActivityHeatmap filters={filters} />
 
             {/* Expenses by Category */}
             <ExpensesByCategory filters={filters} />

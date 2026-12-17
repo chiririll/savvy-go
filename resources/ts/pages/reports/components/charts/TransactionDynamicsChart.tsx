@@ -10,7 +10,8 @@ import type { ReportFilters } from '../../types'
 import type { ReportTransactionType } from '@/api/reports'
 import { isNarrowChart, useElementWidth } from '@/hooks/use-element-width'
 import { useHoveredSeries } from '@/hooks/use-hovered-series'
-import { useChartTheme } from '@/lib/ui/chart-theme'
+import { CHART_COLORS, useChartTheme } from '@/lib/ui/chart-theme'
+import { DEFAULT_CATEGORY_CHART_COLOR } from '@/constants/colors'
 import { ChartTypeBadges, SeriesPicker, TOTAL_SERIES_ID, type SeriesConfig } from '../summaries/DynamicsControls'
 import { dynamicsOption, type DynamicsChartType } from '../chart-options/dynamics-chart-option'
 
@@ -44,11 +45,11 @@ export function TransactionDynamicsChart({ filters, type }: TransactionDynamicsC
             (data?.datasets ?? []).map((dataset) => ({
                 id: dataset.id,
                 name: dynamicsSeriesName(dataset.id, dataset.name, t),
-                color: dataset.color,
+                color: dataset.id === TOTAL_SERIES_ID ? CHART_COLORS[type] : dataset.color ?? DEFAULT_CATEGORY_CHART_COLOR,
                 enabled: picked[dataset.id] ?? dataset.id !== TOTAL_SERIES_ID,
             })),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [data?.datasets, picked, t, i18n.language],
+        [data?.datasets, picked, t, i18n.language, type],
     )
 
     const toggleSeries = (id: number) => {
@@ -68,18 +69,15 @@ export function TransactionDynamicsChart({ filters, type }: TransactionDynamicsC
     const chartData = useMemo(() => {
         if (!data) return { labels: [], datasets: [] }
 
-        const enabledIds = new Set(series.filter((item) => item.enabled).map((item) => item.id))
+        const enabled = new Map(series.filter((item) => item.enabled).map((item) => [item.id, item]))
         return {
             labels: data.dates.map((date) => formatReportPeriodLabel(date, groupBy)),
-            datasets: data.datasets
-                .filter((dataset) => enabledIds.has(dataset.id))
-                .map((dataset) => ({
-                    name: dynamicsSeriesName(dataset.id, dataset.name, t),
-                    color: dataset.color,
-                    data: dataset.data,
-                })),
+            datasets: data.datasets.flatMap(({ id, data: values }) => {
+                const item = enabled.get(id)
+                return item ? [{ name: item.name, color: item.color, data: values }] : []
+            }),
         }
-    }, [data, series, groupBy, t, i18n.language])
+    }, [data, series, groupBy, i18n.language])
 
     const { getHoveredIndex, events: chartEvents } = useHoveredSeries()
 

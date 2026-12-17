@@ -83,7 +83,12 @@ func reportsCashFlow(w http.ResponseWriter, r *http.Request) {
 }
 
 func reportsHeatmap(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, dto.NewHeatmap(httpx.Scope(r).Reports.Heatmap(r.Context(), reportFilter(r))))
+	svc, f := httpx.Scope(r).Reports, reportFilter(r)
+	heatmap := svc.Heatmap
+	if r.URL.Query().Get("year_context") == "true" {
+		heatmap = svc.AnnualHeatmap
+	}
+	httpx.WriteJSON(w, http.StatusOK, dto.NewHeatmap(heatmap(r.Context(), f)))
 }
 
 func reportsTxSummary(w http.ResponseWriter, r *http.Request) {

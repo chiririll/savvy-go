@@ -73,11 +73,26 @@ interface TransactionFilterDetailsProps {
 export function TransactionFilterDetails({ list, categories, tags, accounts, currencies }: TransactionFilterDetailsProps) {
     const { t } = useTranslation('pages')
     const { params, setDateRange, toggleCategory, toggleTag, toggleAccount, toggleCurrency, setQuery } = list
+    const accountName = (id: number) => accounts?.find((account) => account.id === id)?.name ?? String(id)
+    const flowFilters = [
+        params.fromAccountId && t('transactions.flowFilters.fromAccount', { account: accountName(params.fromAccountId) }),
+        params.toAccountId && t('transactions.flowFilters.toAccount', { account: accountName(params.toAccountId) }),
+        params.includeSubcategories && params.categoryIds.length > 0 && t('transactions.flowFilters.includeSubcategories'),
+        params.reportCategoryIds.length > 0 && t('transactions.flowFilters.reportCategories'),
+        params.uncategorised && t('transactions.flowFilters.uncategorised'),
+        list.filters.include_transfer_fees && t('transactions.flowFilters.includeTransferFees'),
+    ].filter(Boolean)
 
     return (
         <Card>
             <CardContent className="pt-4 space-y-4">
                 <SearchField value={params.q ?? ''} onCommit={setQuery} />
+
+                {flowFilters.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                        {flowFilters.map((label) => <Badge key={String(label)} variant="secondary">{label}</Badge>)}
+                    </div>
+                )}
 
                 <FilterGroup label={t('transactions.dateRange')}>
                     <div className="flex items-center gap-2">

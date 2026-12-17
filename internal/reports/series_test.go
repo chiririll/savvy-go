@@ -3,6 +3,7 @@ package reports
 import (
 	"context"
 	"testing"
+	"time"
 
 	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
@@ -136,8 +137,8 @@ func TestExpensesCategoryComparesWithEarlierPeriod(t *testing.T) {
 	wantMoney(t, "food before", byName["Food"].Previous, usd(e.moneyEnv, "20"))
 	wantMoney(t, "fun now", byName["Fun"].Current, usd(e.moneyEnv, "5"))
 	wantMoney(t, "fun before", byName["Fun"].Previous, usd(e.moneyEnv, "0"))
-	if byName["Food"].Icon == "" || byName["Food"].Color == "" {
-		t.Errorf("a category without an icon or colour gets defaults: %+v", byName["Food"])
+	if byName["Food"].Icon != "circle" || byName["Food"].Color != nil {
+		t.Errorf("a category without an icon or colour gets a default icon and no colour: %+v", byName["Food"])
 	}
 }
 
@@ -164,7 +165,7 @@ func TestCategorySummaryTotalsTheType(t *testing.T) {
 	}
 	var sum money.Money = money.Zero(e.usd.Unit())
 	for _, c := range cats {
-		if c.Type != "expense" || c.TotalAmount == nil {
+		if c.Type != "expense" || c.TotalAmount == nil || c.Color != nil {
 			t.Fatalf("category %+v", c)
 		}
 		sum = sum.Add(*c.TotalAmount)
@@ -220,8 +221,8 @@ func TestTxDynamicsTotalLinePerCategory(t *testing.T) {
 		}
 	}
 	income := (Service{DB: e.db}).TxDynamics(e.ctx, janRange, "income", "day")
-	if got.Datasets[0].Color == income.Datasets[0].Color {
-		t.Error("income and expense lines must differ in colour")
+	if got.Datasets[0].Color != nil || income.Datasets[0].Color != nil {
+		t.Error("total lines should leave colour to the client")
 	}
 }
 
@@ -241,7 +242,7 @@ func TestTxTopLargestFirstInBase(t *testing.T) {
 	if got.Items[0].Category != nil || got.Items[0].Account.Name != "jpy" {
 		t.Errorf("the yen expense has no category: %+v", got.Items[0])
 	}
-	if c := got.Items[1].Category; c == nil || c.Name != "Fun" {
+	if c := got.Items[1].Category; c == nil || c.Name != "Fun" || c.Color != nil {
 		t.Errorf("category %+v", c)
 	}
 	if def := svc.TxTop(e.ctx, janRange, "expense", 0); len(def.Items) != 3 {
@@ -301,6 +302,42 @@ func TestHeatmapCoversEveryDayFindsPeak(t *testing.T) {
 	wantMoney(t, "an empty day", got.Items[1].Value, usd(e.moneyEnv, "0"))
 }
 
+func TestAnnualHeatmapCalendar(t *testing.T) {
+	e := newSeriesEnv(t)
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "90", "2023-01-01")
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "20", "2023-03-01")
+	e.add(t, "expense", e.usdAcc.ID, &e.fun.ID, "50", "2023-03-01")
+	svc := Service{DB: e.db}
+	today := time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC)
+
+	for _, tc := range []struct {
+		name     string
+		filter   Filter
+		window   HeatmapWindow
+		wantPeak string
+	}{
+		{"default", Filter{}, HeatmapWindow{"2023-02-26", "2024-02-29", "2024-01-31", "2024-02-29"}, "20"},
+		{"short historical period", Filter{PeriodType: "month", PeriodValue: "2023-07"}, HeatmapWindow{"2023-02-26", "2024-02-29", "2023-07-01", "2023-07-31"}, "20"},
+		{"outside rolling year", Filter{PeriodType: "month", PeriodValue: "2023-01"}, HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-01", "2023-01-31"}, "90"},
+		{"long period", Filter{PeriodType: "custom", StartDate: "2023-01-02", EndDate: "2024-02-29"}, HeatmapWindow{"2023-01-01", "2024-02-29", "2023-01-02", "2024-02-29"}, "90"},
+		{"past year", Filter{PeriodType: "year", PeriodValue: "2023"}, HeatmapWindow{"2023-01-01", "2023-12-31", "2023-01-01", "2023-12-31"}, "90"},
+		{"current year", Filter{PeriodType: "year", PeriodValue: "2024"}, HeatmapWindow{"2024-01-01", "2024-12-31", "2024-01-01", "2024-12-31"}, "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.filter.CategoryIDs = []int64{e.food.ID}
+			got := svc.annualHeatmap(e.ctx, tc.filter, today)
+			if got.Window == nil || *got.Window != tc.window {
+				t.Fatalf("window %+v, want %+v", got.Window, tc.window)
+			}
+			lastDay := min(tc.window.End, "2024-02-29")
+			if len(got.Items) == 0 || got.Items[0].Date != tc.window.Start || got.Items[len(got.Items)-1].Date != lastDay {
+				t.Fatalf("expected cells from %s through %s, got %d cells", tc.window.Start, lastDay, len(got.Items))
+			}
+			wantMoney(t, "peak", got.Max, usd(e.moneyEnv, tc.wantPeak))
+		})
+	}
+}
+
 func TestReportsEmptySpaceEmptyNotBroken(t *testing.T) {
 	svc := Service{DB: openSpaceDB(t)}
 	ctx := context.Background()
@@ -348,7 +385,7 @@ func TestTxCategoryPointsChildrenAtTheirParent(t *testing.T) {
 	if parents["Cinema"] != group.ID || parents["Food"] != 0 || len(got.Items) != 2 {
 		t.Fatalf("items %+v", got.Items)
 	}
-	if len(got.Parents) != 1 || got.Parents[0].ID != group.ID || got.Parents[0].Color != "#123456" {
+	if len(got.Parents) != 1 || got.Parents[0].ID != group.ID || got.Parents[0].Color == nil || *got.Parents[0].Color != "#123456" {
 		t.Fatalf("parents %+v", got.Parents)
 	}
 	wantMoney(t, "total", got.Total, usd(e.moneyEnv, "100"))

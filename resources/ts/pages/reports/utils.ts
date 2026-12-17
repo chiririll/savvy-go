@@ -4,15 +4,11 @@ import { localizeDefaultName } from '@/lib/format/localized-name'
 import { formatYearMonth, parseDateKey } from '@/lib/format/dates'
 import type { CashFlowGroupBy } from '@/api/reports'
 
-const SAVINGS_NODE_IDS = new Set(['__savings__', 'Savings', 'messages.reports.savings'])
 
 export function dynamicsSeriesName(id: number, fallbackName: string, t: TFunction): string {
     return id === 0 ? t('reports.series.total') : localizeDefaultName(fallbackName)
 }
 
-export function localizeSavingsNodeName(name: string, t: TFunction): string {
-    return SAVINGS_NODE_IDS.has(name) ? t('reports.series.savings') : localizeDefaultName(name)
-}
 
 /** ISO-8601 week number (Carbon weekOfYear). */
 function isoWeekNumber(date: Date): number {

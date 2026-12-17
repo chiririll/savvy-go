@@ -7,6 +7,7 @@ export interface MonthChartData {
     hasBudget: boolean
     idealPace: number[]
     actualExpenses: number[]
+    previousExpenses: number[]
     currentDay: number | null
     currentActual: number
     budgetRemaining: number
@@ -64,6 +65,7 @@ export function processMonthData(month: ExpensePaceMonth): MonthChartData {
         hasBudget,
         idealPace,
         actualExpenses,
+        previousExpenses: month.previousMonthDailyExpenses?.slice(0, daysInMonth) ?? [],
         currentDay: isCurrentMonth ? currentDay : null,
         currentActual,
         budgetRemaining,

@@ -298,6 +298,44 @@ func TestListFiltersReadPaymentsLinesAndTags(t *testing.T) {
 	}
 }
 
+func TestExpenseDrillThroughIncludesDirectChildFees(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now().UTC()
+	child, err := f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Child", Type: "expense", ParentID: &f.food}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grandchild, err := f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Grandchild", Type: "expense", ParentID: &child}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	date := "2026-01-02"
+	fee := f.transfer(t, 2000, 3000, date)
+	deeperFee := f.transfer(t, 2000, 3000, date)
+	f.transfer(t, 2000, 3000, date) // no fee
+	for id, category := range map[int64]int64{fee: child, deeperFee: grandchild} {
+		if err := f.repo.ReplaceLines(ctx, id, []ledgerrepo.LineFields{
+			{CategoryID: &category, Amount: money.New(200, f.unit(f.usd))},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	fl := filter.TxFilter{
+		Type: "expense", FromAccountID: f.cash, ToAccountID: f.yen,
+		CategoryIDs: []int64{f.food}, IncludeSubcategories: true, IncludeTransferFees: true,
+	}
+	list, total, err := f.repo.Filtered(ctx, fl, 50, 0)
+	if err != nil || total != 1 || len(list) != 1 || list[0].ID != fee || list[0].Type != "transfer" {
+		t.Fatalf("list = %+v, total = %d, err = %v; want transfer %d only", list, total, err, fee)
+	}
+	rows, err := f.repo.SummaryRows(ctx, fl, "confirmed")
+	if err != nil || len(rows) != 1 || rows[0].Type != "expense" || rows[0].Minor != 200 {
+		t.Fatalf("summary rows = %+v, err = %v; want the fee only", rows, err)
+	}
+}
+
 func TestListSortsByMovedBaseCurrency(t *testing.T) {
 	f := newFixture(t)
 	// 100000 yen at 0.0066 is $660; $1000 is more; the transfer moves $20 out

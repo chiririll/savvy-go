@@ -203,6 +203,14 @@
         "itemLabel": "транзакций",
         "filters": "Фильтры",
         "clear": "Сбросить",
+        "flowFilters": {
+            "fromAccount": "Со счёта: {{account}}",
+            "toAccount": "На счёт: {{account}}",
+            "includeSubcategories": "Включая подкатегории",
+            "reportCategories": "Только категории из отчёта",
+            "uncategorised": "Только без категории",
+            "includeTransferFees": "Включая комиссии за переводы"
+        },
         "dateRange": "Период",
         "to": "—",
         "dateFrom": "С",
@@ -432,6 +440,7 @@
             "previousPeriod": "Прошлый период",
             "netWorth": "Чистый капитал",
             "budgetPace": "Темп бюджета",
+            "previousMonth": "Предыдущий месяц",
             "actual": "Факт",
             "current": "Сейчас",
             "budget": "Бюджет",
@@ -458,7 +467,19 @@
         },
         "moneyFlow": {
             "title": "Движение денег",
-            "subtitle": "Откуда приходят и куда уходят деньги"
+            "subtitle": "Откуда пришли деньги, через какие счета прошли и на что их потратили",
+            "kept": "Осталось",
+            "fromBalance": "Из остатка",
+            "uncategorised": "Без категории",
+            "noDrawableFlows": "Операции были, но после взаимозачёта движения нет",
+            "kinds": {
+                "income": "Категория доходов",
+                "account": "Счёт",
+                "expense": "Категория расходов",
+                "kept": "Осталось на счетах",
+                "fromBalance": "Использовано из остатков на счетах",
+                "transferSpace": "Связанное пространство"
+            }
         },
         "expensePace": {
             "title": "Темп расходов",

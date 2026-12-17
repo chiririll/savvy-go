@@ -40,7 +40,7 @@ func (q report) byParent(cats []catTotal) []catGroup {
 			g = group(catTotal{
 				ID: p.ID, Name: p.Name,
 				Icon:  coalesce(strOr(p.Icon), "circle"),
-				Color: coalesce(strOr(p.Color), "#64748b"),
+				Color: ptrIfSet(strOr(p.Color)),
 			})
 		} else {
 			c.ParentID = 0

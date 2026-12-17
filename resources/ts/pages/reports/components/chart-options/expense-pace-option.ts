@@ -14,6 +14,7 @@ export function buildChartOption(
         days,
         idealPace,
         actualExpenses,
+        previousExpenses,
         currentDay,
         currentActual,
         budget,
@@ -22,7 +23,13 @@ export function buildChartOption(
         forecastTotal,
     } = chartData
 
-    const maxValue = Math.max(hasBudget && budget ? budget * 1.1 : 0, forecastTotal * 1.1, currentActual * 1.5, 100)
+    const maxValue = Math.max(
+        hasBudget && budget ? budget * 1.1 : 0,
+        forecastTotal * 1.1,
+        currentActual * 1.5,
+        Math.max(0, ...previousExpenses) * 1.1,
+        100,
+    )
 
     const formatYAxis = (val: number) => formatCurrencyCompact(val, currency)
 
@@ -31,6 +38,7 @@ export function buildChartOption(
     const nameActual = i18n.t('pages:reports.series.actual')
     const nameCurrent = i18n.t('pages:reports.series.current')
     const nameBudget = i18n.t('pages:reports.series.budget')
+    const namePrevious = i18n.t('pages:reports.series.previousMonth')
 
     if (hasBudget && idealPace.length > 0) {
         series.push({
@@ -42,6 +50,16 @@ export function buildChartOption(
             showSymbol: false,
             lineStyle: { color: CHART_COLORS.neutral, width: 2, type: 'dashed' },
             areaStyle: { color: verticalFade(CHART_COLORS.neutral, 0.1) },
+        })
+    }
+
+    if (previousExpenses.length > 0) {
+        series.push({
+            name: namePrevious,
+            type: 'line',
+            data: previousExpenses,
+            symbol: 'none',
+            lineStyle: { color: CHART_COLORS.balance, width: 2, type: 'dotted' },
         })
     }
 
@@ -60,7 +78,8 @@ export function buildChartOption(
         series.push({
             name: nameCurrent,
             type: 'scatter',
-            data: [[currentDay, currentActual]],
+            // ECharts treats numeric category coordinates as zero-based indices.
+            data: [[currentDay - 1, currentActual]],
             symbol: 'circle',
             symbolSize: 12,
             itemStyle: {
@@ -119,6 +138,7 @@ export function buildChartOption(
                             [nameActual]: CHART_COLORS.expense,
                             [nameBudgetPace]: CHART_COLORS.neutral,
                             [nameBudget]: CHART_COLORS.income,
+                            [namePrevious]: CHART_COLORS.balance,
                         }
                         const color = colors[p.seriesName] || theme.text
                         html += tooltipRow({ color, label: p.seriesName, amount: formatCurrency(p.value, currency) })

@@ -10,6 +10,7 @@ import (
 
 	"savvy-go/internal/db"
 	"savvy-go/internal/db/filter"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/db/sqlc"
 	"savvy-go/internal/money"
 )
@@ -435,7 +436,7 @@ func (r Repo) BudgetSpent(
 	unit money.Unit,
 	targetRate decimal.Decimal,
 ) (money.Money, error) {
-	return filter.BudgetSpent(ctx, r.DB, start, end, categoryIDs, tagIDs, unit, targetRate)
+	return reportdb.BudgetSpent(ctx, r.DB, start, end, categoryIDs, tagIDs, unit, targetRate)
 }
 
 // SetTransactionCategory gives a category to the lines of a transaction that
