@@ -111,4 +111,4 @@ The form does not open a rule it cannot show whole: one whose account is gone, o
 
 **Day totals.** `GET /api/transactions-day-totals` is what each day netted: income less expense per currency, largest first by value in the base currency. It covers every transaction of the day, whatever the paging. A transfer counts only its fee lines, a skipped transaction nothing. It takes the list's filters and needs the days: `dates` (`2026-02-01,2026-02-02`), or both `start_date` and `end_date`. The list shows these under each day heading. The MCP tool is `get_transactions_day_totals`.
 
-Reconciliation points, shown as a **Reconciled** line in the list, are in [Accounts and reconciliation](accounts.md#reconciling-balances).
+Reconciliation points appear as **Reconciled** lines on the **Confirmed** tab when sorted by date, never on the **Pending** tab. See [Accounts and reconciliation](accounts.md#reconciling-balances).
