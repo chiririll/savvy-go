@@ -16,17 +16,22 @@ type AutomationRule struct {
 	Actions        []map[string]any `json:"actions"`
 	IsActive       bool             `json:"isActive"`
 	StopProcessing bool             `json:"stopProcessing"`
-	RunsCount      int              `json:"runsCount"`
-	LastRunAt      *time.Time       `json:"lastRunAt"`
-	CreatedAt      *time.Time       `json:"createdAt"`
-	UpdatedAt      *time.Time       `json:"updatedAt"`
+	automationRunStats
+	CreatedAt *time.Time `json:"createdAt"`
+	UpdatedAt *time.Time `json:"updatedAt"`
+}
+
+type automationRunStats struct {
+	RunsCount int        `json:"runsCount"`
+	LastRunAt *time.Time `json:"lastRunAt"`
 }
 
 func NewAutomationRule(r automation.Rule) AutomationRule {
 	return AutomationRule{
 		ID: r.ID, Name: r.Name, Description: r.Description, TriggerType: r.TriggerType, Priority: r.Priority,
 		Conditions: r.Conditions, Actions: r.Actions, IsActive: r.IsActive, StopProcessing: r.StopProcessing,
-		RunsCount: r.RunsCount, LastRunAt: utc(r.LastRunAt), CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
+		automationRunStats: automationRunStats{RunsCount: r.RunsCount, LastRunAt: utc(r.LastRunAt)},
+		CreatedAt:          utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
 	}
 }
 

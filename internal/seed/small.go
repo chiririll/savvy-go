@@ -213,7 +213,8 @@ func seedMiniBudget(ctx context.Context, db store.DB, now time.Time, b miniBudge
 	notify := 80
 	_, err = (ledger.Budgets{DB: db}).Create(ctx, ledger.BudgetInput{
 		Name: b.name, Amount: decimal.NewFromInt(b.amount), CurrencyID: &cur.ID,
-		Period: "monthly", StartDate: &start, NotifyAtPercent: &notify, CategoryIDs: []int64{categoryID},
+		Period: "monthly", StartDate: &start, NotifyAtPercent: &notify,
+		Links: ledger.BudgetLinksInput{CategoryIDs: []int64{categoryID}},
 	})
 	return err
 }

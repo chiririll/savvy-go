@@ -5,6 +5,7 @@ import {
     CreditCard,
     Receipt,
     PiggyBank,
+    Mail,
     Hash,
     BarChart3,
     HandCoins,
@@ -27,6 +28,7 @@ import {
     HardDrive,
     ClipboardCheck,
 } from 'lucide-react'
+import { pages } from '@/app/pages'
 import { type NavKey } from '@/lib/i18n/labels'
 
 export interface MenuItem {
@@ -44,6 +46,7 @@ export const mainItems: MenuItem[] = [
     { to: '/transactions', icon: Receipt, labelKey: 'transactions' },
     { to: '/recurring', icon: Repeat, labelKey: 'recurring' },
     { to: '/budgets', icon: PiggyBank, labelKey: 'budgets' },
+    { to: pages.envelopes.path, icon: Mail, labelKey: 'envelopes' },
     { to: '/debts', icon: HandCoins, labelKey: 'debts' },
     { to: '/reports', icon: BarChart3, labelKey: 'reports' },
 ]

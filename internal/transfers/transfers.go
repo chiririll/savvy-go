@@ -50,20 +50,29 @@ type Transfer struct {
 	CreatedBy   *int64  `json:"created_by"`
 	Version     int64   `json:"version"`
 	DeletedAt   *string `json:"deleted_at"`
-	SigV        int64   `json:"sig_v"`
+	transferSignatures
+	transferReview `json:"-"`
+}
+
+// transferSignatures authenticates the stored transfer payload.
+type transferSignatures struct {
+	SigV int64 `json:"sig_v"`
 	// The source space's signature (sig_v 1: the server's) and, from sig_v 2,
 	// the destination space's.
 	SignerKID     string `json:"signer_kid"`
 	Signature     string `json:"signature"`
 	DestKID       string `json:"destination_kid,omitempty"`
 	DestSignature string `json:"destination_signature,omitempty"`
-	// Local to one space, never signed or copied.
-	Status string    `json:"-"`
-	Review *string   `json:"-"`
-	Remote *Transfer `json:"-"`
 	// signed is the payload as it was signed and stored. It is kept so that
 	// a signature is checked over those bytes; signWithSpaces replaces it.
 	signed []byte
+}
+
+// transferReview is local to one space, never signed or copied.
+type transferReview struct {
+	Status string
+	Review *string
+	Remote *Transfer
 }
 
 const (

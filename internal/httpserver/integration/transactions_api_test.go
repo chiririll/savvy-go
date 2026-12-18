@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 )
 
@@ -158,4 +159,191 @@ func TestTransactionRowAmountAndDayTotals(t *testing.T) {
 		t.Errorf("the day netted %v, want -15 although the page holds one row", total)
 	}
 	status(t, a.do("GET", "/api/transactions-day-totals", nil, sess.Token, sess.CSRF), http.StatusUnprocessableEntity, "no days")
+}
+
+func TestTransactionDrillThroughFilters(t *testing.T) {
+	a := newTestApp(t)
+	sess := a.issue(a.createUser("drill-through@test.com", "secret1", roleEditor), false)
+	cash, parent := seedMoney(t, a, sess)
+	currencies := decodeJSON(t, a.do("GET", "/api/currencies", nil, sess.Token, ""))["data"].([]any)
+	bank := apiID(t, a, sess, "/api/accounts", map[string]any{
+		"name": "Bank", "type": "cash", "currency_id": currencies[0].(map[string]any)["id"],
+	})
+	child := apiID(t, a, sess, "/api/categories", map[string]any{
+		"name": "Cafe", "type": "expense", "parentId": parent,
+	})
+	const day = "2024-01-15"
+	create := func(body map[string]any) int64 {
+		t.Helper()
+		return apiID(t, a, sess, "/api/transactions", body)
+	}
+	transfer := func(from, to int64, category int64, fee string) int64 {
+		t.Helper()
+		body := map[string]any{
+			"type": "transfer", "date": day,
+			"payments": []map[string]any{{"account_id": from, "amount": "-20"}, {"account_id": to, "amount": "15"}},
+		}
+		if fee != "" {
+			body["lines"] = flowIn("expense", from, category, fee, day)["lines"]
+		}
+		return create(body)
+	}
+	parentExpense := create(flowIn("expense", cash, parent, "5", day))
+	childExpense := create(flowIn("expense", cash, child, "7", day))
+	uncatExpense := create(flowBody("expense", cash, "11", day))
+	income := create(flowBody("income", bank, "13", day))
+	fee := transfer(cash, bank, child, "2")
+	reverseFee := transfer(bank, cash, child, "3")
+	feeFree := transfer(cash, bank, 0, "")
+	uncatFee := transfer(cash, bank, 0, "4")
+
+	fromCash := "&from_account_id=" + itoa(cash)
+	toBank := "&to_account_id=" + itoa(bank)
+	category := "&category_ids=" + itoa(parent)
+	expanded := category + "&include_subcategories=true"
+	fees := "&include_transfer_fees=true"
+	for _, tc := range []struct {
+		name, query string
+		ids         []int64
+		net         int
+	}{
+		{"both signed sides", "type=transfer" + fromCash + toBank, []int64{fee, feeFree, uncatFee}, -6},
+		{"both sides required", "type=transfer" + fromCash + "&to_account_id=" + itoa(cash), nil, 0},
+		{"receiving account", "type=income" + toBank, []int64{income}, 13},
+		{"exact category by default", "type=expense" + fromCash + category, []int64{parentExpense}, -5},
+		{"expanded without fees", "type=expense" + fromCash + expanded, []int64{parentExpense, childExpense}, -12},
+		{"expanded including fees from payor", "type=expense" + fromCash + expanded + fees, []int64{parentExpense, childExpense, fee}, -14},
+		{"fees also respect exact category", "type=expense" + fromCash + category + fees, []int64{parentExpense}, -5},
+		{"all fees from payor", "type=expense" + fromCash + fees, []int64{parentExpense, childExpense, uncatExpense, fee, uncatFee}, -29},
+		{"uncategorised lines only", "type=expense" + fromCash + fees + "&uncategorised=true", []int64{uncatExpense, uncatFee}, -15},
+		{"uncategorised excludes transfers without lines", "type=transfer&uncategorised=true", []int64{uncatFee}, -4},
+		{"fee flag does not change transfer filter", "type=transfer" + fees, []int64{fee, reverseFee, feeFree, uncatFee}, -9},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := a.do("GET", "/api/transactions?"+tc.query, nil, sess.Token, "")
+			list := decodeJSON(t, res)
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("list: %d %v", res.StatusCode, list)
+			}
+			var ids []int64
+			for _, row := range list["data"].([]any) {
+				ids = append(ids, int64(row.(map[string]any)["id"].(float64)))
+			}
+			slices.Sort(ids)
+			if total := list["meta"].(map[string]any)["total"]; !slices.Equal(ids, tc.ids) || total != float64(len(tc.ids)) {
+				t.Errorf("list ids = %v, total = %v, want %v", ids, total, tc.ids)
+			}
+
+			res = a.do("GET", "/api/transactions-day-totals?dates="+day+"&"+tc.query, nil, sess.Token, "")
+			out := decodeJSON(t, res)
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("day totals: %d %v", res.StatusCode, out)
+			}
+			days := out["data"].([]any)
+			if tc.net == 0 {
+				if len(days) != 0 {
+					t.Errorf("day totals = %v, want no days", days)
+				}
+				return
+			}
+			if len(days) != 1 {
+				t.Fatalf("day totals = %v, want one day", days)
+			}
+			totals := days[0].(map[string]any)["totals"].([]any)
+			if len(totals) != 1 || totals[0].(map[string]any)["amount"] != float64(tc.net) {
+				t.Errorf("day totals = %v, want %d USD", totals, tc.net)
+			}
+		})
+	}
+}
+
+func TestTransactionReportCategoryIntersection(t *testing.T) {
+	a := newTestApp(t)
+	sess := a.issue(a.createUser("report-category@test.com", "secret1", roleEditor), false)
+	cash, parent := seedMoney(t, a, sess)
+	currencies := decodeJSON(t, a.do("GET", "/api/currencies", nil, sess.Token, ""))["data"].([]any)
+	bank := apiID(t, a, sess, "/api/accounts", map[string]any{
+		"name": "Bank", "type": "cash", "currency_id": currencies[0].(map[string]any)["id"],
+	})
+	child := apiID(t, a, sess, "/api/categories", map[string]any{"name": "Cafe", "type": "expense", "parentId": parent})
+	other := apiID(t, a, sess, "/api/categories", map[string]any{"name": "Other", "type": "expense"})
+	const day = "2024-01-15"
+	create := func(typ string, lines ...map[string]any) int64 {
+		t.Helper()
+		payments := []map[string]any{{"account_id": cash, "amount": "-25"}}
+		if typ == "transfer" {
+			payments = append(payments, map[string]any{"account_id": bank, "amount": "15"})
+		}
+		return apiID(t, a, sess, "/api/transactions", map[string]any{
+			"type": typ, "date": day, "payments": payments, "lines": lines,
+		})
+	}
+	rootLine := map[string]any{"category_id": parent, "amount": "3"}
+	childLine := map[string]any{"category_id": child, "amount": "2"}
+	otherLine := map[string]any{"category_id": other, "amount": "5"}
+	uncatLine := map[string]any{"amount": "7"}
+	expense := create("expense", childLine)
+	splitExpense := create("expense", rootLine, otherLine) // satisfies each category filter, but on different lines
+	fee := create("transfer", childLine, rootLine, otherLine, uncatLine)
+	otherFee := create("transfer", rootLine, otherLine, uncatLine) // no line in the intersection
+
+	click := "&category_ids=" + itoa(parent) + "&include_subcategories=true"
+	report := "&report_category_ids[]=" + itoa(child) + "&report_category_ids[]=" + itoa(other)
+	for _, tc := range []struct {
+		name, filters string
+		ids           []int64
+		expense       int
+	}{
+		{"rollup and exact report categories", click + report, []int64{expense, fee}, 4},
+		{"exact report categories without a clicked category", "&report_category_ids[]=" + itoa(child), []int64{expense, fee}, 4},
+		{"no rollup on the report scope", "&category_ids=" + itoa(child) + "&include_subcategories=true&report_category_ids[]=" + itoa(parent), nil, 0},
+		{"uncategorised cannot match a report category", "&uncategorised=true" + report, nil, 0},
+		{"rollup without a report selection", click, []int64{expense, splitExpense, fee, otherFee}, 18},
+		{"exact category without a report selection", "&category_ids=" + itoa(parent), []int64{splitExpense, fee, otherFee}, 14},
+		{"uncategorised without a report selection", "&uncategorised=true", []int64{fee, otherFee}, 14},
+		{"fee category filters must match the same line", click + "&uncategorised=true", nil, 0},
+		{"all fees without category filters", "", []int64{expense, splitExpense, fee, otherFee}, 42},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			query := "type=expense&include_transfer_fees=true&from_account_id=" + itoa(cash) + tc.filters
+			res := a.do("GET", "/api/transactions?with_summary=true&"+query, nil, sess.Token, "")
+			list := decodeJSON(t, res)
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("list: %d %v", res.StatusCode, list)
+			}
+			var ids []int64
+			for _, row := range list["data"].([]any) {
+				tx := row.(map[string]any)
+				id := int64(tx["id"].(float64))
+				ids = append(ids, id)
+				if id == fee && (tx["type"] != "transfer" || len(tx["lines"].([]any)) != 4) {
+					t.Errorf("list should return the full transfer, got %v", tx)
+				}
+			}
+			slices.Sort(ids)
+			if total := list["meta"].(map[string]any)["total"]; !slices.Equal(ids, tc.ids) || total != float64(len(tc.ids)) {
+				t.Errorf("list ids = %v, total = %v, want %v", ids, total, tc.ids)
+			}
+			if sum := list["summary"].(map[string]any)["expense"]; sum != float64(tc.expense) {
+				t.Errorf("summary expense = %v, want %d", sum, tc.expense)
+			}
+
+			res = a.do("GET", "/api/transactions-day-totals?dates="+day+"&"+query, nil, sess.Token, "")
+			out := decodeJSON(t, res)
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("day totals: %d %v", res.StatusCode, out)
+			}
+			days := out["data"].([]any)
+			if tc.expense == 0 && len(days) == 0 {
+				return
+			}
+			if len(days) != 1 {
+				t.Fatalf("day totals = %v, want one day with %d USD net", days, -tc.expense)
+			}
+			totals := days[0].(map[string]any)["totals"].([]any)
+			if len(totals) != 1 || totals[0].(map[string]any)["amount"] != float64(-tc.expense) {
+				t.Errorf("day totals = %v, want %d USD", totals, -tc.expense)
+			}
+		})
+	}
 }

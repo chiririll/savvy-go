@@ -71,24 +71,29 @@ type idArgs struct {
 }
 
 type transactionsArgs struct {
-	SpaceID       int64    `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
-	StartDate     string   `json:"start_date,omitempty" jsonschema:"Earliest date, YYYY-MM-DD."`
-	EndDate       string   `json:"end_date,omitempty" jsonschema:"Latest date, YYYY-MM-DD."`
-	Type          string   `json:"type,omitempty" jsonschema:"income, expense or transfer."`
-	Status        string   `json:"status,omitempty" jsonschema:"completed, pending or skipped."`
-	AccountID     int64    `json:"account_id,omitempty" jsonschema:"Only this account."`
-	AccountIDs    []int64  `json:"account_ids,omitempty" jsonschema:"Only these source accounts."`
-	Currency      []string `json:"currency,omitempty" jsonschema:"Only these currency codes, e.g. USD. A transfer matches if either account is in one."`
-	CategoryIDs   []int64  `json:"category_ids,omitempty" jsonschema:"Only these categories."`
-	TagIDs        []int64  `json:"tag_ids,omitempty" jsonschema:"Only these tags."`
-	Query         string   `json:"q,omitempty" jsonschema:"Search words that must all match description, item names or an amount (1879, 18.79)."`
-	ExternalID    string   `json:"external_id,omitempty" jsonschema:"Only transactions entered with this key, from any source: is this receipt already in?"`
+	SpaceID int64 `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
+	transactionFilters
 	SortBy        string   `json:"sort_by,omitempty" jsonschema:"date (default), amount or created_at."`
 	SortDirection string   `json:"sort_direction,omitempty" jsonschema:"desc (default) or asc."`
 	Page          int      `json:"page,omitempty" jsonschema:"Page number from 1."`
 	PerPage       int      `json:"per_page,omitempty" jsonschema:"Rows per page, at most 100 (default 25)."`
 	WithSummary   bool     `json:"with_summary,omitempty" jsonschema:"Also return totals."`
 	Fields        []string `json:"fields,omitempty" jsonschema:"Keys to keep per row, e.g. id, amount, payments. Dotted: payments.accountId. Default all."`
+}
+
+// transactionFilters selects matches independently of how the list is presented.
+type transactionFilters struct {
+	StartDate   string   `json:"start_date,omitempty" jsonschema:"Earliest date, YYYY-MM-DD."`
+	EndDate     string   `json:"end_date,omitempty" jsonschema:"Latest date, YYYY-MM-DD."`
+	Type        string   `json:"type,omitempty" jsonschema:"income, expense or transfer."`
+	Status      string   `json:"status,omitempty" jsonschema:"completed, pending or skipped."`
+	AccountID   int64    `json:"account_id,omitempty" jsonschema:"Only this account."`
+	AccountIDs  []int64  `json:"account_ids,omitempty" jsonschema:"Only these source accounts."`
+	Currency    []string `json:"currency,omitempty" jsonschema:"Only these currency codes, e.g. USD. A transfer matches if either account is in one."`
+	CategoryIDs []int64  `json:"category_ids,omitempty" jsonschema:"Only these categories."`
+	TagIDs      []int64  `json:"tag_ids,omitempty" jsonschema:"Only these tags."`
+	Query       string   `json:"q,omitempty" jsonschema:"Search words that must all match description, item names or an amount (1879, 18.79)."`
+	ExternalID  string   `json:"external_id,omitempty" jsonschema:"Only transactions entered with this key, from any source: is this receipt already in?"`
 }
 
 // txFieldKeys are the keys of a transaction row, as the REST API names them.
@@ -125,7 +130,7 @@ type reportArgs struct {
 var mcpReadNeeds = map[string]string{
 	"list_accounts": "accounts", "get_balance": "accounts", "get_balance_history": "accounts",
 	"list_categories": "categories", "list_tags": "tags", "list_currencies": "currencies",
-	"list_budgets": "budgets", "list_debts": "debts", "get_debts_summary": "debts",
+	"list_budgets": "budgets", "list_envelopes": "budgets", "list_debts": "debts", "get_debts_summary": "debts",
 	"list_transactions": "transactions", "get_transaction": "transactions", "get_transactions_summary": "transactions",
 	"get_transactions_day_totals": "transactions",
 	"get_report":                  "reports", "list_automation_rules": "automation", "get_automation_rule": "automation",
@@ -166,6 +171,9 @@ func (h Handler) addSimpleReadTools(srv *mcp.Server) {
 		"/currencies",
 	)
 	spaceTool("list_budgets", "List budgets", "List budgets with their progress.", "/budgets")
+	spaceTool("list_envelopes", "List envelopes",
+		"List envelopes in priority order: per target how much the accounts cover now, and per source account "+
+			"how much of its balance is assigned and unassigned.", "/envelopes")
 	spaceTool("list_debts", "List debts", "List debts: what is owed and to whom, with payment progress.", "/debts")
 	spaceTool("get_debts_summary", "Debts summary", "Totals of the space's debts.", "/debts-summary")
 	spaceTool(
@@ -322,7 +330,11 @@ func (h Handler) addLookupReadTools(srv *mcp.Server) {
 			Description: "Run one of the space's reports (spending by category, cash flow, net worth, ...) for a period. " +
 				"Totals are in the space's base currency unless the report says otherwise. Reports: overview, " +
 				"money_flow, expense_pace, expenses_by_category, cash_flow_over_time, transactions_summary, " +
-				"transactions_by_category, transactions_dynamics, transactions_top, net_worth, net_worth_history.",
+				"transactions_by_category, transactions_dynamics, transactions_top, net_worth, net_worth_history. " +
+				"money_flow shows income categories flowing into accounts, accounts paying expense categories, " +
+				"and transfers between accounts. Category amounts are attributed to accounts using the payments " +
+				"within each transaction; these links are not budgets or a trace from a particular income to an expense. " +
+				"The transferred total sums displayed transfer links after netting opposite transfers and breaking cycles.",
 			Annotations: ro("Get report"),
 		},
 		func(ctx context.Context, req *mcp.CallToolRequest, in reportArgs) (*mcp.CallToolResult, any, error) {
@@ -396,10 +408,10 @@ func balanceQuery(accounts []int64, from, to string) (url.Values, error) {
 
 // dayTotalsQuery turns the arguments of get_transactions_day_totals into a query.
 func dayTotalsQuery(in dayTotalsArgs) (url.Values, error) {
-	q, err := transactionsQuery(transactionsArgs{
+	q, err := transactionsQuery(transactionsArgs{transactionFilters: transactionFilters{
 		StartDate: in.StartDate, EndDate: in.EndDate, Type: in.Type, AccountID: in.AccountID,
 		AccountIDs: in.AccountIDs, Currency: in.Currency, CategoryIDs: in.CategoryIDs, TagIDs: in.TagIDs, Query: in.Query,
-	})
+	}})
 	if err != nil {
 		return nil, err
 	}

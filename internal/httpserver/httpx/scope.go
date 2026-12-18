@@ -21,10 +21,19 @@ const ctxSpace ctxKey = iota
 // SpaceScope is the space a request works in: the caller's role there and
 // the ledger services bound to its database.
 type SpaceScope struct {
-	ID          int64
-	Role        string
-	DB          store.DB
-	Settings    settings.Store
+	ID       int64
+	Role     string
+	DB       store.DB
+	Settings settings.Store
+	LedgerServices
+	Recurring  recurring.Service
+	Automation automation.Service
+	Reports    reports.Service
+	Imports    importer.Service
+}
+
+// LedgerServices contains the ledger services bound to the scope's database.
+type LedgerServices struct {
 	Currencies  ledger.Currencies
 	Accounts    ledger.Accounts
 	Categories  ledger.Categories
@@ -34,11 +43,8 @@ type SpaceScope struct {
 	Reconcile   ledger.Reconciliations
 	Debts       ledger.Debts
 	CreditCards ledger.CreditCards
-	Recurring   recurring.Service
 	Budgets     ledger.Budgets
-	Automation  automation.Service
-	Reports     reports.Service
-	Imports     importer.Service
+	Envelopes   ledger.Envelopes
 }
 
 // WithScope returns ctx carrying the space of a request.

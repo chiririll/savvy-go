@@ -3,7 +3,8 @@ package reports
 import (
 	"context"
 
-	"savvy-go/internal/db/filter"
+	reportdb "savvy-go/internal/db/reports"
+	"savvy-go/internal/ledger"
 	"savvy-go/internal/money"
 )
 
@@ -47,11 +48,11 @@ func (s Service) TxByCategory(ctx context.Context, f Filter, typ string) TxByCat
 			pct = percent(c.Total, total)
 		}
 		items = append(items, CategoryShare{
-			ID: c.ID, Name: c.Name, Icon: c.Icon, Color: c.Color,
+			ID: c.ID, ParentID: c.ParentID, Name: c.Name, Icon: c.Icon, Color: c.Color,
 			Value: c.Total, Percentage: pct,
 		})
 	}
-	return TxByCategoryReport{Items: items, Total: total, Currency: q.code()}
+	return TxByCategoryReport{Items: items, Parents: s.parentsOf(ctx, items), Total: total, Currency: q.code()}
 }
 
 func (s Service) TxDynamics(ctx context.Context, f Filter, typ, groupBy string) TxDynamicsReport {
@@ -70,11 +71,7 @@ func (s Service) TxDynamics(ctx context.Context, f Filter, typ, groupBy string) 
 		}
 		return data
 	}
-	color := "#22c55e"
-	if typ == "expense" {
-		color = "#ef4444"
-	}
-	datasets := []DynamicsSeries{{ID: 0, Name: "Total", Color: color, Data: series(0)}}
+	datasets := []DynamicsSeries{{ID: 0, Name: "Total", Data: series(0)}}
 	for _, c := range q.byCategory(typ, r) {
 		datasets = append(datasets, DynamicsSeries{ID: c.ID, Name: c.Name, Color: c.Color, Data: series(c.ID)})
 	}
@@ -87,12 +84,12 @@ func (s Service) TxTop(ctx context.Context, f Filter, typ string, limit int) TxT
 	}
 	q := s.open(ctx, f)
 	items := []TopTransaction{}
-	for _, x := range filter.TopTransactions(ctx, s.DB, q.where(typ, f.Range(s.now()), 0), limit, q.unit) {
+	for _, x := range reportdb.TopTransactions(ctx, s.DB, q.where(typ, f.Range(s.now()), 0), limit, q.unit) {
 		var cat *TopCategory
 		if x.CatID.Valid {
 			cat = &TopCategory{
 				ID: x.CatID.Int64, Name: x.CatName.String,
-				Icon: coalesce(x.Icon.String, "circle"), Color: coalesce(x.Color.String, "#64748b"),
+				Icon: coalesce(x.Icon.String, "circle"), Color: ptrIfSet(x.Color.String),
 			}
 		}
 		items = append(items, TopTransaction{
@@ -102,4 +99,46 @@ func (s Service) TxTop(ctx context.Context, f Filter, typ string, limit int) TxT
 		})
 	}
 	return TxTopReport{Items: items, Currency: q.code()}
+}
+
+// parentsOf names the parents the items point to, in the order they first appear.
+func (s Service) parentsOf(ctx context.Context, items []CategoryShare) []CategoryRef {
+	out := []CategoryRef{}
+	need := map[int64]bool{}
+	for _, it := range items {
+		if it.ParentID != 0 {
+			need[it.ParentID] = true
+		}
+	}
+	if len(need) == 0 {
+		return out
+	}
+	all, err := (ledger.Categories{DB: s.DB}).All(ctx, "")
+	if err != nil {
+		return out
+	}
+	byID := map[int64]ledger.Category{}
+	for _, c := range all {
+		byID[c.ID] = c
+	}
+	for _, it := range items {
+		c, ok := byID[it.ParentID]
+		if !ok || !need[it.ParentID] {
+			continue
+		}
+		need[it.ParentID] = false
+		out = append(out, CategoryRef{
+			ID: c.ID, Name: c.Name,
+			Icon:  coalesce(strOr(c.Icon), "circle"),
+			Color: ptrIfSet(strOr(c.Color)),
+		})
+	}
+	return out
+}
+
+func strOr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

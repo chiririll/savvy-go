@@ -32,7 +32,7 @@ import {
     useDeleteReconciliation,
 } from '@/hooks'
 import { useReadOnly } from '@/components/providers/ReadOnlyProvider'
-import { warningsForConfirmedDuplicate } from '@/lib/transaction/negative-balance'
+import { warningsForConfirmedDuplicate } from '@/lib/transaction/money/negative-balance'
 import { addDaysLocal, cn } from '@/lib/utils'
 
 export default function TransactionsPage() {
@@ -59,9 +59,10 @@ export default function TransactionsPage() {
         () => reconciliationRange(range, list.params.sortDir !== 'asc', Boolean(hasNextPage)),
         [range, list.params.sortDir, hasNextPage],
     )
+    const showReconciliations = list.params.status !== 'pending' && list.params.sortBy === 'date'
     const { data: reconciliationDays } = useReconciliationDays(
         { start_date: reconciliationSpan.start, end_date: reconciliationSpan.end },
-        list.params.sortBy === 'date' && !isLoading,
+        showReconciliations && !isLoading,
     )
     const deleteReconciliation = useDeleteReconciliation()
     const { data: upcomingPending } = useTransactions({
@@ -156,7 +157,7 @@ export default function TransactionsPage() {
                                 transactions={transactions}
                                 grouped={list.params.sortBy === 'date'}
                                 dayTotals={dayTotals}
-                                reconciliationDays={shownReconciliations}
+                                reconciliationDays={showReconciliations ? shownReconciliations : undefined}
                                 reconciliationRange={reconciliationSpan}
                                 sortDirection={list.params.sortDir}
                                 accounts={accounts}

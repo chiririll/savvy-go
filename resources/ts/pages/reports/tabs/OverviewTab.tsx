@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { OverviewMetricCards } from '../components/OverviewMetricCards'
-import { SankeyDiagram } from '../components/SankeyDiagram'
-import { ExpensePaceChart } from '../components/ExpensePaceChart'
-import { ExpensesByCategory } from '../components/ExpensesByCategory'
-import { ActivityHeatmap } from '../components/ActivityHeatmap'
+import { OverviewMetricCards } from '../components/summaries/OverviewMetricCards'
+import { SankeyDiagram } from '../components/charts/SankeyDiagram'
+import { ExpensePaceChart } from '../components/charts/ExpensePaceChart'
+import { ExpensesByCategory } from '../components/summaries/ExpensesByCategory'
+import { ActivityHeatmap } from '../components/charts/ActivityHeatmap'
 import { useOverviewMetrics } from '@/hooks'
 import type { ReportFilters } from '../types'
 
@@ -42,11 +42,8 @@ export function OverviewTab({ filters }: OverviewTabProps) {
             {/* Sankey Diagram */}
             <SankeyDiagram filters={filters} />
 
-            {/* Expense Pace Chart and Activity Heatmap */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <ExpensePaceChart filters={filters} />
-                <ActivityHeatmap filters={filters} />
-            </div>
+            <ExpensePaceChart filters={filters} />
+            <ActivityHeatmap filters={filters} />
 
             {/* Expenses by Category */}
             <ExpensesByCategory filters={filters} />

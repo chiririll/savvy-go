@@ -20,11 +20,36 @@ type OverviewReport struct {
 	Currency                      string
 }
 
-// FlowNode is one node of the money-flow diagram.
+type FlowNodeKind string
+
+const (
+	FlowIncome        FlowNodeKind = "income"
+	FlowAccount       FlowNodeKind = "account"
+	FlowExpense       FlowNodeKind = "expense"
+	FlowKept          FlowNodeKind = "kept"
+	FlowFromBalance   FlowNodeKind = "fromBalance"
+	FlowTransferSpace FlowNodeKind = "transfer-space"
+)
+
+// FlowNode is one node of the money-flow graph. Synthetic nodes have no entity.
 type FlowNode struct {
-	Name  string
-	Color string
+	Name   string
+	Kind   FlowNodeKind
+	Entity FlowEntity
 }
+
+type FlowEntity interface{ flowEntity() }
+
+type FlowAccountRef struct {
+	ID           int64
+	CurrencyCode string
+}
+
+// A zero ID represents uncategorised income or expenses.
+type FlowCategoryRef struct{ ID int64 }
+
+func (FlowAccountRef) flowEntity()  {}
+func (FlowCategoryRef) flowEntity() {}
 
 type FlowLink struct {
 	Source, Target string
@@ -32,25 +57,27 @@ type FlowLink struct {
 }
 
 type FlowTotals struct {
-	Income, Expenses, Savings money.Money
+	Income, Expenses, Savings, Transferred money.Money
 }
 
 type MoneyFlowReport struct {
-	Nodes    []FlowNode
-	Links    []FlowLink
-	Totals   FlowTotals
-	Currency string
+	Nodes       []FlowNode
+	Links       []FlowLink
+	Totals      FlowTotals
+	Currency    string
+	HasActivity bool
 }
 
 // PaceMonth is the spending of one month, cumulated per day.
 type PaceMonth struct {
-	Budget        *money.Money // nil without a monthly budget
-	DailyExpenses []money.Money
-	CurrentDay    *int // day of the month today is; nil for another month
-	DaysInMonth   int
-	TotalSpent    money.Money
-	MonthStart    string
-	MonthEnd      string
+	Budget                     *money.Money // nil without a monthly budget
+	DailyExpenses              []money.Money
+	PreviousMonthDailyExpenses []money.Money // nil when not comparing with the previous period
+	CurrentDay                 *int          // day of the month today is; nil for another month
+	DaysInMonth                int
+	TotalSpent                 money.Money
+	MonthStart                 string
+	MonthEnd                   string
 }
 
 type ExpensePaceReport struct {
@@ -58,10 +85,16 @@ type ExpensePaceReport struct {
 	Currency string
 }
 
+// CategoryExpense is a top-level category's spending with its group's
+// subcategories folded in. Children are the parts, the parent's own lines
+// among them under its id; empty for a category without subcategories.
 type CategoryExpense struct {
 	ID                int64
-	Name, Icon, Color string
+	ParentID          int64
+	Name, Icon        string
+	Color             *string
 	Current, Previous money.Money
+	Children          []CategoryExpense
 }
 
 type ExpensesByCategoryReport struct {
@@ -89,10 +122,18 @@ type HeatmapDay struct {
 	Count int
 }
 
+type HeatmapWindow struct {
+	Start         string
+	End           string
+	SelectedStart string
+	SelectedEnd   string
+}
+
 type HeatmapReport struct {
 	Items    []HeatmapDay
 	Max      money.Money
 	Currency string
+	Window   *HeatmapWindow
 }
 
 // TxSummaryReport is the total of one transaction type with its averages. The
@@ -107,15 +148,29 @@ type TxSummaryReport struct {
 	Currency              string
 }
 
+// CategoryShare is one category's part of a total. ParentID is its parent,
+// 0 for a top-level category; the share is the category's own lines, never its
+// children's.
 type CategoryShare struct {
-	ID                int64
-	Name, Icon, Color string
-	Value             money.Money
-	Percentage        float64
+	ID         int64
+	ParentID   int64
+	Name, Icon string
+	Color      *string
+	Value      money.Money
+	Percentage float64
+}
+
+// CategoryRef names a parent category that Items point to, whether or not it
+// has lines of its own.
+type CategoryRef struct {
+	ID         int64
+	Name, Icon string
+	Color      *string
 }
 
 type TxByCategoryReport struct {
 	Items    []CategoryShare
+	Parents  []CategoryRef
 	Total    money.Money
 	Currency string
 }
@@ -125,7 +180,7 @@ type TxByCategoryReport struct {
 type DynamicsSeries struct {
 	ID    int64
 	Name  string
-	Color string
+	Color *string
 	Data  []money.Money
 }
 
@@ -136,8 +191,9 @@ type TxDynamicsReport struct {
 }
 
 type TopCategory struct {
-	ID                int64
-	Name, Icon, Color string
+	ID         int64
+	Name, Icon string
+	Color      *string
 }
 
 type TopAccount struct {

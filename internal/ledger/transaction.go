@@ -99,19 +99,29 @@ type Line struct {
 // lines that say what it was for. Nothing ties the two by constraint; Difference
 // reports where they disagree.
 type Transaction struct {
-	ID             int64
-	Type           string
-	Description    *string
-	Date           *string
-	Status         string
+	ID          int64
+	Type        string
+	Description *string
+	Date        *string
+	Status      string
+	RecurringID *int64 // the rule whose occurrence this is
+	Payments    []Payment
+	Lines       []Line
+	Tags        []Tag
+	Reasons     []Reason
+	transactionOrigin
+	transactionSaveInfo
+}
+
+// transactionOrigin records when the entry was created and its caller's key.
+type transactionOrigin struct {
 	ExternalSource *string // ui, api, mcp or csv
 	ExternalID     *string
 	CreatedAt      *time.Time
-	RecurringID    *int64 // the rule whose occurrence this is
-	Payments       []Payment
-	Lines          []Line
-	Tags           []Tag
-	Reasons        []Reason
+}
+
+// transactionSaveInfo is feedback from a save, not loaded on reads.
+type transactionSaveInfo struct {
 	// ExternalMatches is set only on the result of Create: transactions with
 	// the same external id under another source.
 	ExternalMatches []ExternalMatch

@@ -9,7 +9,7 @@ import (
 
 func dayIDs(t *testing.T, e *moneyEnv, dir string) []int64 {
 	t.Helper()
-	list, _, err := e.txs.Filtered(e.ctx, filter.TxFilter{SortBy: "date", SortDir: dir}, 1, 100)
+	list, _, err := e.txs.Filtered(e.ctx, filter.TxFilter{Sort: filter.TxSort{By: "date", Dir: dir}}, 1, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

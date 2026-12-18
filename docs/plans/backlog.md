@@ -35,7 +35,7 @@ Today the list filters by type, date range, categories and tags (`TransactionFil
 - Expense dynamics chart in reports:
   - the series are chosen in a popover (`SeriesPicker` in `DynamicsControls.tsx`), which is the "combobox"; replace it with the "hide line" legend used on the dashboard;
   - on hover over a day, list only non-zero expenses.
-- Money flow chart (a Sankey diagram on the reports overview, also the MCP `money_flow` report): decide what it shows. It is judged useless; either explain it in the UI or remove it (P3).
+- [Money flow chart plan](money-flow.md): show income, spending and transfers through accounts in the Sankey and MCP `money_flow` report (P3).
 - Compare months by category (P3).
 - Average item price from item history, per shop ("milk at Lidl vs Maxi") (P3).
 - Balance chart by day with dips below zero highlighted (P2). Needed to find the gaps on 24 and 26 August. A net worth history report and `NetWorthChart` already exist, and the accounts API has `balance-history`; check what they show per account before adding a new chart.
@@ -114,7 +114,7 @@ A value that cannot be read stays `nil`, so the API shape and the SPA do not cha
 
 ## Open questions
 
-- Money flow chart: keep, explain or remove?
+
 - MCP rollback: what is the unit of rollback?
 - Report currency: convert at the rate of the transaction date or of today?
 - Two-way budgets and budget instalments: how do they work with several currencies?- Which of the group types (receipt, event, linked operation) stay in the model after the split, and which become tags?

@@ -36,7 +36,7 @@ func TestListTransactionsDateOrder(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			rows, err := ListTransactions(ctx, d, TxFilter{SortBy: "date", SortDir: c.dir}, 10, 0)
+			rows, err := ListTransactions(ctx, d, TxFilter{Sort: TxSort{By: "date", Dir: c.dir}}, 10, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,7 +48,7 @@ func TestListTransactionsDateOrder(t *testing.T) {
 				t.Fatalf("order = %v, want %v", got, c.want)
 			}
 			// A later page must continue the same order.
-			rest, err := ListTransactions(ctx, d, TxFilter{SortBy: "date", SortDir: c.dir}, 10, 4)
+			rest, err := ListTransactions(ctx, d, TxFilter{Sort: TxSort{By: "date", Dir: c.dir}}, 10, 4)
 			if err != nil || len(rest) != 2 || rest[0].ID != c.want[4] {
 				t.Fatalf("offset page = %v, %v", rest, err)
 			}

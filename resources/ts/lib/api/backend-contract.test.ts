@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { MoneyFlowData, SankeyNode } from '@/api/reports'
 
 import {
     ACCOUNT_TYPES,
+    ENVELOPE_SOURCE_TYPES,
     SERVICE_ACCOUNT_TYPES,
     API_PERMISSION_LEVELS,
     ACTION_TYPES,
@@ -184,10 +186,40 @@ describe('values the backend checks in Go', () => {
     })
 })
 
+describe('money flow report', () => {
+    it('uses the same node kinds in Go, OpenAPI and TypeScript', () => {
+        const kinds = ['income', 'account', 'expense', 'kept', 'fromBalance', 'transfer-space'] as const
+        const fromGo = [...read('internal/reports/result.go').matchAll(/\bFlow\w+\s+FlowNodeKind\s*=\s*"([^"]+)"/g)].map(
+            (m) => m[1],
+        )
+        const spec = read('internal/httpserver/api/reports/openapi.yaml')
+        const fromSpec = /kind:\s*\n\s*type: string\s*\n\s*enum: \[([^\]]+)\]/.exec(spec)?.[1].split(/,\s*/)
+        expect(sorted(fromSpec ?? [])).toEqual(sorted(kinds))
+        expect(sorted(fromGo)).toEqual(sorted(kinds))
+
+        // CI's TypeScript check enforces the frontend side of the contract.
+        expectTypeOf<SankeyNode['kind']>().toEqualTypeOf<(typeof kinds)[number]>()
+        expectTypeOf<Extract<SankeyNode, { kind: 'account' }>['entity']>()
+            .toEqualTypeOf<{ id: number; currencyCode: string }>()
+        expectTypeOf<Extract<SankeyNode, { kind: 'income' | 'expense' }>['entity']>()
+            .toEqualTypeOf<{ id: number | null }>()
+        expectTypeOf<Extract<SankeyNode, { kind: 'kept' | 'fromBalance' | 'transfer-space' }>>()
+            .not.toHaveProperty('entity')
+        expectTypeOf<MoneyFlowData['totals']['transferred']>().toEqualTypeOf<number>()
+    })
+})
+
 describe('account types', () => {
     it('service types are the ones the ledger keeps for itself', () => {
         const body = goFunc('internal/ledger/account.go', 'func isServiceType(')
         expect(sorted(SERVICE_ACCOUNT_TYPES)).toEqual(sorted(quoted(body)))
+    })
+})
+
+describe('envelopes', () => {
+    it('source types are the account types the ledger lets an envelope take from', () => {
+        const line = /var envelopeSourceTypes = map\[string\]bool\{([^}]*)\}/.exec(read('internal/ledger/envelope.go'))![1]
+        expect(sorted(ENVELOPE_SOURCE_TYPES)).toEqual(sorted(quoted(line)))
     })
 })
 
@@ -244,6 +276,7 @@ const SPACE_DATA_PACKAGES = [
     'reports',
     'recurring',
     'budgets',
+    'envelopes',
     'automation',
     'upload',
 ]

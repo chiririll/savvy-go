@@ -1,4 +1,18 @@
 paths:
+  /spaces/{space}/reports/transaction-months:
+    parameters: [{$ref: "#/components/parameters/Space"}]
+    get:
+      tags: [Reports]
+      summary: List months with confirmed transactions
+      responses:
+        "200":
+          description: Months with dated confirmed transactions in the space, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {type: string, example: "2025-04"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
   /spaces/{space}/reports/overview:
     parameters: [{$ref: "#/components/parameters/Space"}]
     get:
@@ -25,13 +39,77 @@ paths:
         - {name: end_date, in: query, schema: {type: string, format: date}}
         - {name: compare_with, in: query, schema: {type: string, default: none}}
       responses:
-        "200": {$ref: "#/components/responses/Data"}
+        "200":
+          description: Money flow graph with amounts in the space's base currency.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, links, totals, currency, hasActivity]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind]
+                      properties:
+                        name: {type: string, description: Unique node name used by link endpoints.}
+                        kind:
+                          type: string
+                          enum: [income, account, expense, kept, fromBalance, transfer-space]
+                      oneOf:
+                        - required: [entity]
+                          properties:
+                            kind: {enum: [account]}
+                            entity:
+                              type: object
+                              required: [id, currencyCode]
+                              additionalProperties: false
+                              properties:
+                                id: {type: integer, format: int64}
+                                currencyCode: {type: string, description: Native account currency.}
+                        - required: [entity]
+                          properties:
+                            kind: {enum: [income, expense]}
+                            entity:
+                              type: object
+                              required: [id]
+                              additionalProperties: false
+                              properties:
+                                id: {type: integer, format: int64, nullable: true, description: Null for uncategorised flows.}
+                        - properties:
+                            kind: {enum: [kept, fromBalance, transfer-space]}
+                          not: {required: [entity]}
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, target, value]
+                      properties:
+                        source: {type: string, description: Source node name.}
+                        target: {type: string, description: Target node name.}
+                        value: {type: number}
+                  totals:
+                    type: object
+                    required: [income, expenses, savings, transferred]
+                    properties:
+                      income: {type: number}
+                      expenses: {type: number}
+                      savings: {type: number, description: Income minus expenses; can be negative.}
+                      transferred:
+                        type: number
+                        description: Sum of displayed transfer links after netting opposite transfers and breaking cycles. The smallest link in each cycle is removed from the graph and reflected in the accounts' balancing flows instead.
+                  currency: {type: string, nullable: true, description: Base currency code; null when none is set.}
+                  hasActivity:
+                    type: boolean
+                    description: Whether the selected period and filters matched any eligible income, expense or transfer activity before graph simplification. Can be true even when all transfers net to zero and no links are displayed.
         "401": {$ref: "#/components/responses/Unauthenticated"}
   /spaces/{space}/reports/expense-pace:
     parameters: [{$ref: "#/components/parameters/Space"}]
     get:
       tags: [Reports]
       summary: Expense pace
+      description: With compare_with=previous_period, each month includes previousMonthDailyExpenses for its full preceding calendar month under the same filters. Otherwise that field is null.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -46,6 +124,7 @@ paths:
     get:
       tags: [Reports]
       summary: Expenses by category
+      description: Category and subcategory colors are their saved values, or null when unset.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -75,6 +154,10 @@ paths:
       tags: [Reports]
       summary: Activity heatmap
       parameters:
+        - name: year_context
+          in: query
+          description: Show the past year through today plus the selected dates, or the selected calendar year in year mode. Includes calendar bounds and selected dates in window; future days have no data items.
+          schema: {type: boolean, default: false}
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
         - {name: start_date, in: query, schema: {type: string, format: date}}
@@ -102,6 +185,7 @@ paths:
     get:
       tags: [Reports]
       summary: Transactions by category
+      description: Item and parent category colors are their saved values, or null when unset.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -116,6 +200,7 @@ paths:
     get:
       tags: [Reports]
       summary: Transactions dynamics
+      description: Category series colors are their saved values, or null when unset. The total series (id 0) always has a null color.
       parameters:
         - {name: period_type, in: query, schema: {type: string, default: last_30_days}}
         - {name: period_value, in: query, schema: {type: string}}
@@ -130,6 +215,7 @@ paths:
     get:
       tags: [Reports]
       summary: Top transactions
+      description: A transaction category's color is its saved value, or null when unset.
       parameters:
         - {name: limit, in: query, schema: {type: integer}}
         - {name: type, in: query, schema: {type: string, default: expense}}

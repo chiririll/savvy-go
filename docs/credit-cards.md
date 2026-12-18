@@ -18,4 +18,4 @@ A card row looks like a debt or a budget: what is owed, "of" the limit, and a th
 
 A yellow or red triangle next to the name says why. Click or tap it to read the reason, for example "Pay 400 USD by Nov 18".
 
-For the API and MCP see [Credit cards](api.md#credit-cards).
+The API is `/api/spaces/{id}/credit-cards`, see the [interactive reference](api.md#reference). The [MCP](mcp.md#letting-it-change-data) tools are `create_credit_card`, `update_credit_card` and `delete_credit_card`.

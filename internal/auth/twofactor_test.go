@@ -27,8 +27,9 @@ func TestTwoFactorLifecycle(t *testing.T) {
 		t.Fatalf("enable: %q %q %v", secret, uri, err)
 	}
 	u = reload(u.ID)
-	if u.HasTwoFactor() {
-		t.Fatal("two-factor counts only once confirmed")
+	if u.HasTwoFactor() || !u.TwoFactorEnabled || u.TwoFactorConfirmed ||
+		u.TwoFactorSecret == nil || *u.TwoFactorSecret != secret {
+		t.Fatal("the stored enrollment must be enabled, unconfirmed, and retain its secret")
 	}
 	if _, err := tf.Confirm(ctx, u, "000000"); err == nil {
 		t.Error("a wrong code confirmed")
@@ -92,8 +93,8 @@ func TestTwoFactorLifecycle(t *testing.T) {
 		t.Fatalf("a recovery code may disable two-factor: %v", err)
 	}
 	u = reload(u.ID)
-	if u.HasTwoFactor() || u.TwoFactorSecret != nil {
-		t.Errorf("after disabling %+v", u)
+	if u.TwoFactorEnabled || u.TwoFactorConfirmed || u.TwoFactorSecret != nil {
+		t.Error("disabling must clear the secret and both enrollment flags")
 	}
 	if n := tf.Remaining(ctx, u.ID); n != 0 {
 		t.Errorf("recovery codes remain after disabling: %d", n)

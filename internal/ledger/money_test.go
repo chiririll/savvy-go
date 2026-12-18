@@ -10,7 +10,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"savvy-go/internal/db"
-	"savvy-go/internal/db/filter"
+	reportdb "savvy-go/internal/db/reports"
 	"savvy-go/internal/migrate"
 	"savvy-go/internal/money"
 )
@@ -142,16 +142,16 @@ func TestCrossCurrencyReportSumsFoldBase(t *testing.T) {
 	e.tx(t, "expense", e.btcAcc.ID, "0.0001")
 
 	base := e.usd.Unit()
-	w := filter.ReportWhere{Type: "expense", Start: "2024-01-01", End: "2024-01-31"}
+	w := reportdb.ReportWhere{Type: "expense", Start: "2024-01-01", End: "2024-01-31"}
 	// 10.00 + 500*0.01 + 0.0001*50000 = 20
-	if got := filter.SumByType(e.ctx, e.db, w, base); !got.Equal(money.FromDecimal(dec("20"), base)) {
+	if got := reportdb.SumByType(e.ctx, e.db, w, base); !got.Equal(money.FromDecimal(dec("20"), base)) {
 		t.Fatalf("SumByType = %s (%+v), want 20 in the base currency", got, got.Unit())
 	}
-	days := filter.DailyTotals(e.ctx, e.db, w, base)
+	days := reportdb.DailyTotals(e.ctx, e.db, w, base)
 	if len(days) != 1 || !days[0].Total.Equal(money.FromDecimal(dec("20"), base)) || days[0].Count != 3 {
 		t.Fatalf("DailyTotals = %+v", days)
 	}
-	top := filter.TopTransactions(e.ctx, e.db, w, 2, base)
+	top := reportdb.TopTransactions(e.ctx, e.db, w, 2, base)
 	if len(top) != 2 || !top[0].Amount.Equal(money.FromDecimal(dec("10"), base)) ||
 		!top[1].Amount.Equal(money.FromDecimal(dec("5"), base)) {
 		t.Fatalf("TopTransactions = %+v", top)
@@ -180,8 +180,8 @@ func TestReportSumRoundsOnceAfterFolding(t *testing.T) {
 		e.tx(t, "expense", acct.ID, "4.000") // 0.004 USD each
 	}
 	base := e.usd.Unit()
-	w := filter.ReportWhere{Type: "expense", Start: "2024-01-01", End: "2024-01-31"}
-	if got := filter.SumByType(e.ctx, e.db, w, base); got.Minor() != 1 {
+	w := reportdb.ReportWhere{Type: "expense", Start: "2024-01-01", End: "2024-01-31"}
+	if got := reportdb.SumByType(e.ctx, e.db, w, base); got.Minor() != 1 {
 		t.Fatalf("SumByType = %s, want 0.01", got)
 	}
 }
@@ -190,7 +190,7 @@ func TestBudgetSpentIsInBudgetCurrency(t *testing.T) {
 	e := newMoneyEnv(t)
 	e.tx(t, "expense", e.usdAcc.ID, "10.00") // 10 USD
 	e.tx(t, "expense", e.jpyAcc.ID, "500")   // 5 USD
-	spent, err := filter.BudgetSpent(e.ctx, e.db, "2024-01-01", "2024-01-31", nil, nil, e.jpy.Unit(), e.jpy.Rate)
+	spent, err := reportdb.BudgetSpent(e.ctx, e.db, "2024-01-01", "2024-01-31", nil, nil, e.jpy.Unit(), e.jpy.Rate)
 	if err != nil {
 		t.Fatal(err)
 	}

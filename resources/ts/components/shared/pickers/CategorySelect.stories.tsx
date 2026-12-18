@@ -86,7 +86,8 @@ export const WithExcluded: Story = {
 export const Picked: Story = {
     play: async ({ canvasElement }) => {
         const trigger = await open(canvasElement)
-        await userEvent.click(await screen.findByRole('option', { name: /Salary/ }))
+        const options = await screen.findByRole('listbox', { name: 'Select category' })
+        await userEvent.click(await within(options).findByRole('option', { name: /Salary/ }))
         await expect(trigger).toHaveTextContent('Salary')
     },
 }

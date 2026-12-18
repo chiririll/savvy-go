@@ -14,11 +14,13 @@ import {
     useAccounts,
     useCreateAccount,
     useDeleteAccount,
+    useEnvelopes,
     useReorderAccounts,
     useUpdateAccount,
     useResourceFormDialog,
 } from '@/hooks'
 import { useReadOnly } from '@/components/providers/ReadOnlyProvider'
+import { unassignedByAccount } from '@/lib/envelopes/envelopes'
 import type { Account } from '@/types'
 import type { AccountFormData } from '@/schemas'
 
@@ -35,6 +37,7 @@ export function AccountsView({ inactive = false }: AccountsPageProps) {
     const updateAccount = useUpdateAccount()
     const reorderAccounts = useReorderAccounts()
     const isReadOnly = useReadOnly()
+    const { data: envelopes } = useEnvelopes()
     const all = accounts ?? []
     const items = all.filter((account) => account.isActive !== inactive)
     const [reconcileOpen, setReconcileOpen] = useState(false)
@@ -84,6 +87,7 @@ export function AccountsView({ inactive = false }: AccountsPageProps) {
                                   }
                         }
                         isReadOnly={isReadOnly}
+                        unassigned={inactive ? undefined : unassignedByAccount(envelopes)}
                     />
                 </AccountsTabs>
             </div>

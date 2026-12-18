@@ -6,11 +6,21 @@ import { FiltersBar } from './components'
 import { toggleIdInArray, cn } from '@/lib/utils'
 import { DEFAULT_FILTERS, TABS, reportTabUrl, type ReportFilters } from './types'
 import { reportTabLabel } from '@/lib/i18n/labels'
+import { useReportTransactionMonths } from '@/hooks/use-reports'
+import { calendarSelection, isCalendarPeriod } from './calendar-periods'
 
 /** Each report is its own page under /reports; the filters above them are shared. */
 export default function ReportsPage() {
     const { t } = useTranslation('pages')
     const [filters, setFilters] = useState<ReportFilters>(DEFAULT_FILTERS)
+    const isCalendar = isCalendarPeriod(filters.periodType)
+    const months = useReportTransactionMonths(isCalendar)
+    const calendar = calendarSelection(filters, months.data)
+    const reportFilters = calendar?.value ? { ...filters, [calendar.field]: calendar.value } : filters
+    const loadingPeriods = isCalendar && months.isPending
+    const periodPlaceholder = loadingPeriods
+        ? t('reports.filters.loadingPeriods')
+        : months.data ? t('reports.filters.noPeriods') : t('reports.filters.periodsUnavailable')
 
     const updateFilter = <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => {
         setFilters((f) => ({ ...f, [key]: value }))
@@ -60,12 +70,14 @@ export default function ReportsPage() {
             {/* Global Filters Bar */}
             <FiltersBar
                 filters={filters}
+                calendar={calendar}
+                periodPlaceholder={periodPlaceholder}
                 onFilterChange={updateFilter}
                 onToggleArrayFilter={toggleArrayFilter}
                 onReset={resetFilters}
             />
 
-            <Outlet context={filters} />
+            {!loadingPeriods && <Outlet context={reportFilters} />}
         </Page>
     )
 }

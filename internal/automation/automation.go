@@ -22,10 +22,15 @@ type Rule struct {
 	Actions        []map[string]any
 	IsActive       bool
 	StopProcessing bool
-	RunsCount      int
-	LastRunAt      *time.Time
-	CreatedAt      *time.Time
-	UpdatedAt      *time.Time
+	RunStats
+	CreatedAt *time.Time
+	UpdatedAt *time.Time
+}
+
+// RunStats describes the rule's successful executions.
+type RunStats struct {
+	RunsCount int
+	LastRunAt *time.Time
 }
 
 type Log struct {
@@ -388,8 +393,9 @@ func (s Service) list(ctx context.Context, f repo.Filter) ([]Rule, error) {
 func automationFrom(row repo.Rule) Rule {
 	r := Rule{
 		ID: row.ID, Name: row.Name, Description: row.Description, TriggerType: row.TriggerType, Priority: row.Priority,
-		RunsCount: row.RunsCount, IsActive: row.IsActive, StopProcessing: row.StopProcessing,
-		LastRunAt: row.LastRunAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		IsActive: row.IsActive, StopProcessing: row.StopProcessing,
+		RunStats:  RunStats{RunsCount: row.RunsCount, LastRunAt: row.LastRunAt},
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 	if row.Conditions != "" {
 		_ = json.Unmarshal([]byte(row.Conditions), &r.Conditions)

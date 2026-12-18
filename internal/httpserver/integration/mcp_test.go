@@ -363,6 +363,7 @@ func TestMCPReadToolsNeedTheirPermissions(t *testing.T) {
 		"list_tags":                   {"space_id": sp},
 		"list_currencies":             {"space_id": sp},
 		"list_budgets":                {"space_id": sp},
+		"list_envelopes":              {"space_id": sp},
 		"list_debts":                  {"space_id": sp},
 		"list_automation_rules":       {"space_id": sp},
 		"get_debts_summary":           {"space_id": sp},

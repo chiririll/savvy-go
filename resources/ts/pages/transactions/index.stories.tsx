@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
 
 import { overlayA11y } from '@/test/a11y'
 import { accounts, categories, currencies, line, payment, pendingTransaction, tags, transaction } from '@/test/fixtures'
+import { reconciliationDay } from '@/test/reconciliation'
 import { fail, hang, raw, reply } from '@/test/api-mocks'
 import { useCurrenciesStore } from '@/stores/currencies'
 import { CreateTransactionProvider } from '@/components/features/transactions/form/CreateTransactionProvider'
@@ -108,6 +109,25 @@ export const WithUpcomingPending: Story = {
     beforeEach: ({ msw }) => msw.use(list(rows, [pendingTransaction({ id: 9, description: 'Rent due' })])),
     play: async ({ canvasElement }) => {
         await expect((await within(canvasElement).findAllByText('Rent due'))[0]).toBeInTheDocument()
+    },
+}
+
+export const ReconciliationsOnlyOnConfirmed: Story = {
+    beforeEach: ({ msw }) => msw.use(
+        list(rows, [pendingTransaction({ id: 9, description: 'Rent due' })]),
+        reply('get', '/reconciliations-days', [reconciliationDay()]),
+    ),
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement)
+        await expect(await canvas.findByText('Reconciled')).toBeVisible()
+
+        await userEvent.click(canvas.getByRole('tab', { name: 'Pending' }))
+        await expect(await canvas.findByText('Rent due')).toBeVisible()
+        await expect(canvas.queryByText('Weekly shop')).not.toBeInTheDocument()
+        await expect(canvas.queryByText('Reconciled')).not.toBeInTheDocument()
+
+        await userEvent.click(canvas.getByRole('tab', { name: 'Confirmed' }))
+        await expect(await canvas.findByText('Reconciled')).toBeVisible()
     },
 }
 

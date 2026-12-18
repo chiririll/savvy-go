@@ -2,6 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import { reportsApi } from '@/api'
 import type { ReportFilters } from '@/pages/reports/types'
 import type { CashFlowGroupBy, ReportTransactionType } from '@/api/reports'
+import { useCurrentSpaceId } from '@/stores/space'
+
+export function useReportTransactionMonths(enabled: boolean) {
+    const spaceId = useCurrentSpaceId()
+    return useQuery({
+        queryKey: ['reports', 'transaction-months', spaceId],
+        queryFn: ({ signal }) => reportsApi.getTransactionMonths(signal),
+        enabled,
+    })
+}
 
 export function useOverviewMetrics(filters: ReportFilters) {
     return useQuery({

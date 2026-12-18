@@ -60,16 +60,16 @@ func TestPaceBudgetFollowsTheReportScope(t *testing.T) {
 	e.budget(
 		t,
 		ledger.BudgetInput{
-			Name:           "food",
-			Amount:         dec("30"),
-			CurrencyID:     &e.usd.ID,
-			CategoryIDs:    []int64{e.food.ID},
-			HasCategoryIDs: true,
+			Name: "food", Amount: dec("30"), CurrencyID: &e.usd.ID,
+			Links: ledger.BudgetLinksInput{CategoryIDs: []int64{e.food.ID}, HasCategoryIDs: true},
 		},
 	)
 	e.budget(
 		t,
-		ledger.BudgetInput{Name: "trip", Amount: dec("7"), CurrencyID: &e.usd.ID, TagIDs: []int64{tag.ID}, HasTagIDs: true},
+		ledger.BudgetInput{
+			Name: "trip", Amount: dec("7"), CurrencyID: &e.usd.ID,
+			Links: ledger.BudgetLinksInput{TagIDs: []int64{tag.ID}, HasTagIDs: true},
+		},
 	)
 	svc := Service{DB: e.db}
 
@@ -118,6 +118,36 @@ func TestPaceAccumulatesSpendingDayByDay(t *testing.T) {
 	wantMoney(t, "total", m.TotalSpent, usd(e.moneyEnv, "15"))
 	if m.Budget != nil {
 		t.Error("no budgets, no budget line")
+	}
+}
+
+func TestPaceComparesFullPreviousMonths(t *testing.T) {
+	e := newSeriesEnv(t)
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "8", "2023-12-31")
+	e.add(t, "expense", e.jpyAcc.ID, &e.food.ID, "500", "2024-01-02") // 5 USD, before the report range
+	e.add(t, "expense", e.usdAcc.ID, &e.fun.ID, "99", "2024-01-05")   // another category
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "10", "2024-01-31")
+	e.add(t, "expense", e.usdAcc.ID, &e.food.ID, "20", "2024-02-01")
+	svc := Service{DB: e.db}
+	f := Filter{PeriodType: "custom", StartDate: "2024-01-15", EndDate: "2024-02-03",
+		CompareWith: "previous_period", CategoryIDs: []int64{e.food.ID}}
+	got := svc.ExpensePace(e.ctx, f)
+	if len(got.Months) != 2 {
+		t.Fatalf("months %+v", got.Months)
+	}
+	jan, feb := got.Months[0], got.Months[1]
+	if len(jan.PreviousMonthDailyExpenses) != 31 || len(feb.PreviousMonthDailyExpenses) != 31 {
+		t.Fatalf("missing comparison data: %+v", got.Months)
+	}
+	wantMoney(t, "December comparison", jan.PreviousMonthDailyExpenses[30], usd(e.moneyEnv, "8"))
+	wantMoney(t, "January comparison on day 5", feb.PreviousMonthDailyExpenses[4], usd(e.moneyEnv, "5"))
+	wantMoney(t, "January comparison total", feb.PreviousMonthDailyExpenses[30], usd(e.moneyEnv, "15"))
+	wantMoney(t, "January actual stays clipped to the report range", jan.TotalSpent, usd(e.moneyEnv, "10"))
+	wantMoney(t, "February actual", feb.TotalSpent, usd(e.moneyEnv, "20"))
+
+	f.CompareWith = "none"
+	if m := svc.ExpensePace(e.ctx, f).Months[1]; m.PreviousMonthDailyExpenses != nil {
+		t.Errorf("comparison disabled, got %v", m.PreviousMonthDailyExpenses)
 	}
 }
 

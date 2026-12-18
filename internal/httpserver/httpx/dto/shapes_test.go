@@ -102,6 +102,17 @@ func TestBalanceHistoryShape(t *testing.T) {
 	}
 }
 
+func TestTransactionJSONShape(t *testing.T) {
+	got := marshal(t, dto.NewTransaction(ledger.Transaction{ID: 3, Type: "expense", Status: "confirmed"}))
+	want := `{"id":3,"type":"expense","description":null,"date":null,"status":"confirmed","recurringTransactionId":null,` +
+		`"externalSource":null,"externalId":null,"externalMatches":[],"amount":null,"rowAmount":null,"receivedAmount":null,` +
+		`"difference":null,"actions":{"edit":true,"editDetails":true,"delete":true,"duplicate":true,"confirm":false,"skip":false},` +
+		`"restrictions":[],"payments":[],"lines":[],"tags":[],"createdAt":null}`
+	if got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
 func TestTransactionPage(t *testing.T) {
 	page := dto.TransactionPage{
 		Data: []dto.Transaction{},

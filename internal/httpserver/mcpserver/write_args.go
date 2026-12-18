@@ -177,6 +177,39 @@ type updateBudgetArgs struct {
 	budgetFields
 }
 
+type envelopeTargetArg struct {
+	CurrencyID int64  `json:"currency_id" jsonschema:"Currency id, from list_currencies."`
+	Amount     string `json:"amount" jsonschema:"Exact decimal string, positive, with no more decimals than the currency."`
+}
+
+type envelopeSourceArg struct {
+	AccountID int64   `json:"account_id" jsonschema:"A bank, cash or crypto account in one of the target currencies."`
+	Cap       *string `json:"cap,omitempty" jsonschema:"At most this much from the account, exact decimal string."`
+}
+
+type envelopeFields struct {
+	Name    *string             `json:"name,omitempty"`
+	Targets []envelopeTargetArg `json:"targets,omitempty" jsonschema:"One per currency. Replaces the stored ones."`
+	Sources []envelopeSourceArg `json:"sources,omitempty" jsonschema:"Accounts in the order tried; each target needs one in its currency."`
+	Closed  *bool               `json:"closed,omitempty" jsonschema:"A closed envelope takes nothing."`
+}
+
+type createEnvelopeArgs struct {
+	SpaceID int64 `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
+	envelopeFields
+}
+
+type updateEnvelopeArgs struct {
+	SpaceID int64 `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
+	ID      int64 `json:"id" jsonschema:"Id of the envelope."`
+	envelopeFields
+}
+
+type reorderEnvelopesArgs struct {
+	SpaceID int64   `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
+	IDs     []int64 `json:"ids" jsonschema:"Every envelope id, highest priority first."`
+}
+
 type createCreditCardArgs struct {
 	SpaceID        int64  `json:"space_id" jsonschema:"Id of the space, from list_spaces."`
 	AccountID      int64  `json:"account_id,omitempty" jsonschema:"A bank account to turn into a card; then only the terms are used."`

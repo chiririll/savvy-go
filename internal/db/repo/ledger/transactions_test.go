@@ -276,7 +276,7 @@ func TestListFiltersReadPaymentsLinesAndTags(t *testing.T) {
 	}
 
 	same(ids(filter.TxFilter{}), split, moved, yen, lunch)
-	same(ids(filter.TxFilter{SortDir: "asc"}), lunch, yen, moved, split)
+	same(ids(filter.TxFilter{Sort: filter.TxSort{Dir: "asc"}}), lunch, yen, moved, split)
 	// A transfer is on both of its accounts.
 	same(ids(filter.TxFilter{AccountID: f.yen}), moved, yen)
 	same(ids(filter.TxFilter{AccountID: f.cash}), split, moved, lunch)
@@ -286,7 +286,7 @@ func TestListFiltersReadPaymentsLinesAndTags(t *testing.T) {
 	same(ids(filter.TxFilter{CategoryID: f.food}), split, yen, lunch)
 	same(ids(filter.TxFilter{CategoryIDs: []int64{f.food, other}}), split, yen, lunch)
 	same(ids(filter.TxFilter{TagIDs: []int64{tag}}), lunch)
-	same(ids(filter.TxFilter{StartDate: "2026-01-03", EndDate: "2026-01-31"}), moved, yen)
+	same(ids(filter.TxFilter{Days: filter.TxDays{Start: "2026-01-03", End: "2026-01-31"}}), moved, yen)
 
 	// Paging keeps the total of all matches and loads payments of the page only.
 	page, total, _ := f.repo.Filtered(ctx, filter.TxFilter{}, 2, 1)
@@ -298,6 +298,44 @@ func TestListFiltersReadPaymentsLinesAndTags(t *testing.T) {
 	}
 }
 
+func TestExpenseDrillThroughIncludesDirectChildFees(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now().UTC()
+	child, err := f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Child", Type: "expense", ParentID: &f.food}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grandchild, err := f.repo.InsertCategory(ctx, ledgerrepo.Category{Name: "Grandchild", Type: "expense", ParentID: &child}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	date := "2026-01-02"
+	fee := f.transfer(t, 2000, 3000, date)
+	deeperFee := f.transfer(t, 2000, 3000, date)
+	f.transfer(t, 2000, 3000, date) // no fee
+	for id, category := range map[int64]int64{fee: child, deeperFee: grandchild} {
+		if err := f.repo.ReplaceLines(ctx, id, []ledgerrepo.LineFields{
+			{CategoryID: &category, Amount: money.New(200, f.unit(f.usd))},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	fl := filter.TxFilter{
+		Type: "expense", FromAccountID: f.cash, ToAccountID: f.yen,
+		CategoryIDs: []int64{f.food}, IncludeSubcategories: true, IncludeTransferFees: true,
+	}
+	list, total, err := f.repo.Filtered(ctx, fl, 50, 0)
+	if err != nil || total != 1 || len(list) != 1 || list[0].ID != fee || list[0].Type != "transfer" {
+		t.Fatalf("list = %+v, total = %d, err = %v; want transfer %d only", list, total, err, fee)
+	}
+	rows, err := f.repo.SummaryRows(ctx, fl, "confirmed")
+	if err != nil || len(rows) != 1 || rows[0].Type != "expense" || rows[0].Minor != 200 {
+		t.Fatalf("summary rows = %+v, err = %v; want the fee only", rows, err)
+	}
+}
+
 func TestListSortsByMovedBaseCurrency(t *testing.T) {
 	f := newFixture(t)
 	// 100000 yen at 0.0066 is $660; $1000 is more; the transfer moves $20 out
@@ -306,11 +344,11 @@ func TestListSortsByMovedBaseCurrency(t *testing.T) {
 	big := f.expense(t, f.cash, 100000, "2026-01-02")
 	moved := f.transfer(t, 2000, 3000, "2026-01-03")
 
-	list, _, err := f.repo.Filtered(ctx, filter.TxFilter{SortBy: "amount"}, 10, 0)
+	list, _, err := f.repo.Filtered(ctx, filter.TxFilter{Sort: filter.TxSort{By: "amount"}}, 10, 0)
 	if err != nil || len(list) != 3 || list[0].ID != big || list[1].ID != small || list[2].ID != moved {
 		t.Fatalf("by amount = %+v, %v", list, err)
 	}
-	list, _, _ = f.repo.Filtered(ctx, filter.TxFilter{SortBy: "amount", SortDir: "asc"}, 10, 0)
+	list, _, _ = f.repo.Filtered(ctx, filter.TxFilter{Sort: filter.TxSort{By: "amount", Dir: "asc"}}, 10, 0)
 	if list[0].ID != moved || list[2].ID != big {
 		t.Fatalf("ascending = %+v", list)
 	}
@@ -395,11 +433,11 @@ func TestFilterByExternalID(t *testing.T) {
 	if _, found, _ := f.repo.IDByExternalID(ctx, "ui", a); found {
 		t.Fatal("found an id under a source it was not stored with")
 	}
-	list, _, err := f.repo.Filtered(ctx, filter.TxFilter{ExternalID: a, ExternalSource: "api"}, 50, 0)
+	list, _, err := f.repo.Filtered(ctx, filter.TxFilter{External: filter.TxExternalKey{ID: a, Source: "api"}}, 50, 0)
 	if err != nil || len(list) != 1 || list[0].ID != idA {
 		t.Fatalf("filtered by source and id = %+v, %v", list, err)
 	}
-	if list, _, _ = f.repo.Filtered(ctx, filter.TxFilter{ExternalID: a}, 50, 0); len(list) != 2 {
+	if list, _, _ = f.repo.Filtered(ctx, filter.TxFilter{External: filter.TxExternalKey{ID: a}}, 50, 0); len(list) != 2 {
 		t.Fatalf("the id alone must find it under every source: %+v", list)
 	}
 	others, err := f.repo.OtherSourcesWithExternalID(ctx, "api", a)

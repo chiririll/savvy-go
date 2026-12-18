@@ -44,25 +44,33 @@ type scheduleV1 struct {
 // oldRule is a v1.0 recurring_transactions row with what the template needs
 // of its accounts.
 type oldRule struct {
-	id, accountID           int64
+	id                   int64
+	active               bool
+	createdAt, updatedAt *string
+	transaction          oldRuleTransaction
+	timing               oldRuleTiming
+}
+
+type oldRuleTransaction struct {
 	kind                    string
+	accountID               int64
 	toAccountID, categoryID *int64
 	amount                  int64
 	toAmount                *int64
 	estimated               bool
 	description             *string
-	frequency               string
-	interval                int
-	dayOfWeek, dayOfMonth   *int
-	start, nextRun          string
-	end                     *string
-	active                  bool
-	createdAt, updatedAt    *string
 	currencyID              int64
 	decimals                int32
 	toDecimals              *int32
-	hasInstance             bool
-	tags                    []int64
+}
+
+type oldRuleTiming struct {
+	frequency             string
+	interval              int
+	dayOfWeek, dayOfMonth *int
+	start, nextRun        string
+	end                   *string
+	hasInstance           bool
 }
 
 const readRules = `SELECT r.id, r.type, r.account_id, r.to_account_id, r.category_id, r.amount, r.to_amount,
@@ -85,10 +93,11 @@ func loadRules(ctx context.Context, tx *sql.Tx) ([]oldRule, error) {
 	var out []oldRule
 	for rows.Next() {
 		var r oldRule
-		if err := rows.Scan(&r.id, &r.kind, &r.accountID, &r.toAccountID, &r.categoryID, &r.amount, &r.toAmount,
-			&r.estimated, &r.description, &r.frequency, &r.interval, &r.dayOfWeek, &r.dayOfMonth, &r.start,
-			&r.end, &r.nextRun, &r.active, &r.createdAt, &r.updatedAt, &r.currencyID, &r.decimals, &r.toDecimals,
-			&r.hasInstance); err != nil {
+		t, s := &r.transaction, &r.timing
+		if err := rows.Scan(&r.id, &t.kind, &t.accountID, &t.toAccountID, &t.categoryID, &t.amount, &t.toAmount,
+			&t.estimated, &t.description, &s.frequency, &s.interval, &s.dayOfWeek, &s.dayOfMonth, &s.start,
+			&s.end, &s.nextRun, &r.active, &r.createdAt, &r.updatedAt, &t.currencyID, &t.decimals, &t.toDecimals,
+			&s.hasInstance); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -126,10 +135,11 @@ func copyRules(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	for _, r := range rules {
-		r.tags = tags[r.id]
+		template := r.transaction.template(tags[r.id])
+		schedule := r.timing.schedule()
 		if _, err := tx.ExecContext(ctx, `INSERT INTO main.recurring_transactions
 			(id, template, schedule, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			r.id, *marshal(r.template()), *marshal(r.schedule()), r.active, r.createdAt, r.updatedAt); err != nil {
+			r.id, *marshal(template), *marshal(schedule), r.active, r.createdAt, r.updatedAt); err != nil {
 			return err
 		}
 	}
@@ -146,11 +156,11 @@ func money(minor int64, decimals int32) *string {
 // amount of 0 stays empty: a payment of 0 is refused on new input, and an
 // empty one is filled when an occurrence is made. A transfer's receiving
 // amount stays empty when v1.0 had none.
-func (r oldRule) template() templateV1 {
-	t := templateV1{Type: r.kind, Description: r.description, Lines: []lineV1{}, TagIDs: []int64{}}
-	if r.tags != nil {
-		t.TagIDs = r.tags
+func (r oldRuleTransaction) template(tags []int64) templateV1 {
+	if tags == nil {
+		tags = []int64{}
 	}
+	t := templateV1{Type: r.kind, Description: r.description, Lines: []lineV1{}, TagIDs: tags}
 	sign := int64(-1) // expense and transfer leave the account
 	if r.kind == "income" {
 		sign = 1
@@ -177,7 +187,7 @@ func (r oldRule) template() templateV1 {
 // is dropped (v1.0 did not stop it being stored). A rule with no handled due
 // date starts at its next run when that is later, so the date derived from
 // the schedule is the one the rule had.
-func (r oldRule) schedule() scheduleV1 {
+func (r oldRuleTiming) schedule() scheduleV1 {
 	s := scheduleV1{Frequency: r.frequency, Interval: r.interval, Start: r.start, End: r.end}
 	if r.frequency == "weekly" {
 		s.DayOfWeek = r.dayOfWeek
